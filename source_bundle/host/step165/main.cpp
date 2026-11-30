@@ -167,6 +167,7 @@ static void DrawWireframe(CWindowGc& aGc, const TModelData& aModel,
                              TInt aWidth, TInt aHeight)
     {
     if (aModel.vertexCount <= 0 || aModel.vertexCount > 2048) return;
+    if (aModel.vertexCount <= 0 || aModel.vertexCount > 2048 || aModel.faceCount <= 0) return;
     TReal cx=0.0, cy=0.0, cz=0.0, scale=1.0;
     CalculateModelBounds(aModel, cx, cy, cz, scale);
     TProjectedPoint* projected = static_cast<TProjectedPoint*>(
@@ -224,19 +225,24 @@ static TInt RunViewer()
                         window.SetVisible(ETrue);
                         window.Activate();
                         const TRect full(0,0,size.iWidth,size.iHeight);
-                        // Isolation build: render only the pine tree to test the third mesh independently.
-                        // No model switching, texture access, or dynamic label conversion.
-                        window.BeginRedraw(full);
-                        gc.Activate(window);
-                        gc.Clear(full);
-                        gc.SetPenColor(TRgb(210,220,235));
-                        DrawWireframe(gc, KModels[2], size.iWidth, size.iHeight);
-                        gc.Deactivate();
-                        window.EndRedraw();
-                        session.Flush();
-                        // Keep the process alive long enough to distinguish a renderer
-                        // fault from an immediate normal return.
-                        User::After(60000000);
+                        // Cycle through all three independently validated meshes.
+                        // Keep the drawing path minimal: no texture rasterizer or labels.
+                        for (TInt pass = 0; pass < 3; ++pass)
+                            {
+                            for (TInt model = 0; model < KModelCount; ++model)
+                                {
+                                window.BeginRedraw(full);
+                                gc.Activate(window);
+                                gc.Clear(full);
+                                DrawWireframe(gc, KModels[model], size.iWidth, size.iHeight);
+                                gc.Deactivate();
+                                window.EndRedraw();
+                                session.Flush();
+                                User::After(8000000);
+                                }
+                            }
+                        // Leave the final model visible for inspection.
+                        User::After(20000000);
                         window.Close();
                         }
                     group.Close();

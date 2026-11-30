@@ -189,18 +189,11 @@ static void DrawWireframe(CWindowGc& aGc, const TModelData& aModel,
     }
 
 static void DrawCurrentFrame(RWindow& aWindow, CWindowGc& aGc,
-                             const TRect& aRect, const TModelData& aModel,
-                             TInt aModelIndex, TInt aWidth, TInt aHeight)
+                             const TRect& aRect, CFbsBitmap& aBitmap)
     {
-    const TRgb stageColors[3] = {
-        TRgb(48, 12, 12), TRgb(12, 48, 12), TRgb(12, 12, 48)
-        };
     aWindow.BeginRedraw(aRect);
     aGc.Activate(aWindow);
-    aGc.SetBrushStyle(CGraphicsContext::ESolidBrush);
-    aGc.SetBrushColor(stageColors[aModelIndex % 3]);
-    aGc.Clear(aRect);
-    DrawWireframe(aGc, aModel, aWidth, aHeight);
+    aGc.BitBlt(TPoint(0,0), &aBitmap);
     aGc.Deactivate();
     aWindow.EndRedraw();
     }
@@ -243,10 +236,18 @@ static TInt RunViewer()
                     TInt elapsedStages = 0;
                     TBool running = ETrue;
                     const TRect full(0,0,size.iWidth,size.iHeight);
-                    // Ask Window Server for the first paint. All drawing is
-                    // performed only while servicing a real redraw request.
-                    window.Invalidate(full);
-                    session.Flush();
+
+                    // Render the current model into a 16-bit framebuffer.
+                    // Window Server redraws then only blit this completed image.
+                    CFbsBitmap frame;
+                    error = frame.Create(size, EColor64K);
+                    if (error == KErrNone)
+                        {
+                        DrawTexturedModel(frame, KModels[model],
+                                          size.iWidth, size.iHeight);
+                        window.Invalidate(full);
+                        session.Flush();
+                        }
 
                     // Handle window-server redraw requests and the model timer
                     // concurrently. This keeps the window valid after lock/unlock,
@@ -271,9 +272,7 @@ static TInt RunViewer()
                                 TWsRedrawEvent redrawEvent;
                                 session.GetRedraw(redrawEvent);
                                 TRect redraw = redrawEvent.Rect();
-                                DrawCurrentFrame(window, gc, redraw,
-                                    KModels[model], model,
-                                    size.iWidth, size.iHeight);
+                                DrawCurrentFrame(window, gc, redraw, frame);
                                 session.Flush();
                                 session.RedrawReady(&redrawStatus);
                                 }
@@ -296,9 +295,10 @@ static TInt RunViewer()
                                 if (elapsedStages < KModelCount && elapsedStages < 3)
                                     {
                                     model = elapsedStages;
-                                    // Changing the model does not draw directly:
-                                    // invalidate the window and let RedrawReady deliver
-                                    // the paint request through the normal WS path.
+                                    // Rebuild the textured framebuffer, then request
+                                    // a normal Window Server repaint.
+                                    DrawTexturedModel(frame, KModels[model],
+                                                      size.iWidth, size.iHeight);
                                     window.Invalidate(full);
                                     session.Flush();
                                     timer.After(timerStatus, 8000000);

@@ -225,24 +225,26 @@ static TInt RunViewer()
                         window.SetVisible(ETrue);
                         window.Activate();
                         const TRect full(0,0,size.iWidth,size.iHeight);
-                        // Cycle through all three independently validated meshes.
-                        // Keep the drawing path minimal: no texture rasterizer or labels.
-                        for (TInt pass = 0; pass < 3; ++pass)
+                        // One diagnostic pass. Background identifies the active mesh
+                        // even if model geometry fails to appear or the next stage panics.
+                        const TRgb stageColors[3] = {
+                            TRgb(48, 12, 12), TRgb(12, 48, 12), TRgb(12, 12, 48)
+                            };
+                        for (TInt model = 0; model < KModelCount && model < 3; ++model)
                             {
-                            for (TInt model = 0; model < KModelCount; ++model)
-                                {
-                                window.BeginRedraw(full);
-                                gc.Activate(window);
-                                gc.Clear(full);
-                                DrawWireframe(gc, KModels[model], size.iWidth, size.iHeight);
-                                gc.Deactivate();
-                                window.EndRedraw();
-                                session.Flush();
-                                User::After(8000000);
-                                }
+                            window.BeginRedraw(full);
+                            gc.Activate(window);
+                            gc.SetBrushStyle(CGraphicsContext::ESolidBrush);
+                            gc.SetBrushColor(stageColors[model]);
+                            gc.Clear(full);
+                            DrawWireframe(gc, KModels[model], size.iWidth, size.iHeight);
+                            gc.Deactivate();
+                            window.EndRedraw();
+                            session.Flush();
+                            User::After(8000000);
                             }
-                        // Leave the final model visible for inspection.
-                        User::After(20000000);
+                        // Keep the last stage on screen for one minute.
+                        User::After(60000000);
                         window.Close();
                         }
                     group.Close();

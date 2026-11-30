@@ -255,27 +255,33 @@ static TInt RunViewer()
                     if (error == KErrNone)
                         {
                         TRequestStatus eventStatus;
+                        TRequestStatus redrawStatus;
                         TRequestStatus timerStatus;
                         session.EventReady(&eventStatus);
+                        session.RedrawReady(&redrawStatus);
                         timer.After(timerStatus, 8000000);
 
                         while (running)
                             {
                             User::WaitForAnyRequest();
 
+                            if (redrawStatus != KRequestPending)
+                                {
+                                TWsRedrawEvent redrawEvent;
+                                session.GetRedraw(redrawEvent);
+                                TRect redraw = redrawEvent.Rect();
+                                DrawCurrentFrame(window, gc, redraw,
+                                    KModels[model], model,
+                                    size.iWidth, size.iHeight);
+                                session.Flush();
+                                session.RedrawReady(&redrawStatus);
+                                }
+
                             if (eventStatus != KRequestPending)
                                 {
                                 TWsEvent event;
                                 session.GetEvent(event);
-                                if (event.Type() == EEventRedraw)
-                                    {
-                                    TRect redraw = event.Redraw()->Rect();
-                                    DrawCurrentFrame(window, gc, redraw,
-                                        KModels[model], model,
-                                        size.iWidth, size.iHeight);
-                                    session.Flush();
-                                    }
-                                else if (event.Type() == EEventKey)
+                                if (event.Type() == EEventKey)
                                     {
                                     // Any key closes the diagnostic viewer.
                                     running = EFalse;

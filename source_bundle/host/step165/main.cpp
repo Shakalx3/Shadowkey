@@ -243,8 +243,9 @@ static TInt RunViewer()
                     TInt elapsedStages = 0;
                     TBool running = ETrue;
                     const TRect full(0,0,size.iWidth,size.iHeight);
-                    DrawCurrentFrame(window, gc, full, KModels[model],
-                                     model, size.iWidth, size.iHeight);
+                    // Ask Window Server for the first paint. All drawing is
+                    // performed only while servicing a real redraw request.
+                    window.Invalidate(full);
                     session.Flush();
 
                     // Handle window-server redraw requests and the model timer
@@ -295,9 +296,10 @@ static TInt RunViewer()
                                 if (elapsedStages < KModelCount && elapsedStages < 3)
                                     {
                                     model = elapsedStages;
-                                    DrawCurrentFrame(window, gc, full,
-                                        KModels[model], model,
-                                        size.iWidth, size.iHeight);
+                                    // Changing the model does not draw directly:
+                                    // invalidate the window and let RedrawReady deliver
+                                    // the paint request through the normal WS path.
+                                    window.Invalidate(full);
                                     session.Flush();
                                     timer.After(timerStatus, 8000000);
                                     }

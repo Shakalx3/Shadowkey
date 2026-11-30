@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Export several indexed Shadowkey models and their embedded RGB444 textures.
 
-The record layout is still a tested candidate: compact XYZ positions, two
-UV/index domains, then a 16-bit texture. Position remapping is index % vertex_count.
+The record contains separate position indices and UV indices. Each triangle corner
+pairs one position index from the first index stream with one UV index from the second.
 """
 import json, struct, sys
 from pathlib import Path
@@ -44,16 +44,21 @@ def read_model(data, idx_data, slot):
     if max(pixels) > 0xFFF:
         raise ValueError(f"slot {slot}: pixel data is not RGB444 candidate")
     faces = []
-    for indices in (ix_a, ix_b):
-        for i in range(0, len(indices), 3):
-            tri = indices[i:i+3]
-            if max(tri) >= uv_count:
-                raise ValueError(f"slot {slot}: index outside component tables")
-            corners = []
-            for ui in tri:
-                vi = ui % vertex_count
-                corners.extend((vi, uv_a[ui], uv_b[ui]))
-            faces.append(corners)
+    if len(ix_a) != len(ix_b):
+        raise ValueError(f"slot {slot}: position/UV index stream length mismatch")
+    for i in range(0, len(ix_a), 3):
+        position_tri = ix_a[i:i+3]
+        uv_tri = ix_b[i:i+3]
+        corners = []
+        for vi, ui in zip(position_tri, uv_tri):
+            if vi >= vertex_count:
+                raise ValueError(f"slot {slot}: position index {vi} outside {vertex_count} vertices")
+            if ui >= uv_count:
+                raise ValueError(f"slot {slot}: UV index {ui} outside {uv_count} entries")
+            corners.extend((vi, uv_a[ui], uv_b[ui]))
+        faces.append(corners)
+    if not faces:
+        raise ValueError(f"slot {slot}: no triangles exported")
     return {
         "slot": slot, "offset": offset, "size": size, "header": header,
         "vertices": [coords[i:i+3] for i in range(0, len(coords), 3)],
@@ -107,7 +112,7 @@ def main():
         "vertices": len(m["vertices"]), "faces_exported": len(m["faces"]),
         "texture": [m["width"], m["height"]], "texture_type": m["texture_type"],
         "uv_max": m["uv_max"], "pixel_word_range": [min(m["pixels"]), max(m["pixels"])],
-        "index_remap": "index % vertex_count (candidate)"
+        "index_mapping": "position_indices paired corner-by-corner with UV_indices"
     } for m in models]
     (out / "model_manifest.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(json.dumps(report, indent=2))

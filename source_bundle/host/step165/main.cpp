@@ -188,6 +188,23 @@ static void DrawWireframe(CWindowGc& aGc, const TModelData& aModel,
     User::Free(projected);
     }
 
+static void DrawCurrentFrame(RWindow& aWindow, CWindowGc& aGc,
+                             const TRect& aRect, const TModelData& aModel,
+                             TInt aModelIndex, TInt aWidth, TInt aHeight)
+    {
+    const TRgb stageColors[3] = {
+        TRgb(48, 12, 12), TRgb(12, 48, 12), TRgb(12, 12, 48)
+        };
+    aWindow.BeginRedraw(aRect);
+    aGc.Activate(aWindow);
+    aGc.SetBrushStyle(CGraphicsContext::ESolidBrush);
+    aGc.SetBrushColor(stageColors[aModelIndex % 3]);
+    aGc.Clear(aRect);
+    DrawWireframe(aGc, aModel, aWidth, aHeight);
+    aGc.Deactivate();
+    aWindow.EndRedraw();
+    }
+
 static TInt RunViewer()
     {
     CTrapCleanup* cleanup = CTrapCleanup::New();
@@ -197,6 +214,7 @@ static TInt RunViewer()
     if (error != KErrNone) { delete cleanup; return error; }
     error = RFbsSession::Connect();
     if (error != KErrNone) { session.Close(); delete cleanup; return error; }
+
     {
     CWsScreenDevice screen(session);
     error = screen.Construct();
@@ -207,52 +225,99 @@ static TInt RunViewer()
         if (error == KErrNone)
             {
             TSize size = screen.SizeInPixels();
-            CFbsBitmap bitmap;
-            error = bitmap.Create(size, EColor64K);
+            RWindowGroup group(session);
+            error = group.Construct(1, ETrue);
             if (error == KErrNone)
                 {
-                RWindowGroup group(session);
-                error = group.Construct(1, ETrue);
+                RWindow window(session);
+                error = window.Construct(group, 2);
                 if (error == KErrNone)
                     {
-                    RWindow window(session);
-                    error = window.Construct(group, 2);
+                    group.SetOrdinalPosition(0);
+                    window.SetExtent(TPoint(0,0), size);
+                    window.SetBackgroundColor(TRgb(5,9,17));
+                    window.SetVisible(ETrue);
+                    window.Activate();
+
+                    TInt model = 0;
+                    TInt elapsedStages = 0;
+                    TBool running = ETrue;
+                    const TRect full(0,0,size.iWidth,size.iHeight);
+                    DrawCurrentFrame(window, gc, full, KModels[model],
+                                     model, size.iWidth, size.iHeight);
+                    session.Flush();
+
+                    // Handle window-server redraw requests and the model timer
+                    // concurrently. This keeps the window valid after lock/unlock,
+                    // obscuring, and other screen transitions.
+                    RTimer timer;
+                    error = timer.CreateLocal();
                     if (error == KErrNone)
                         {
-                        group.SetOrdinalPosition(0);
-                        window.SetExtent(TPoint(0,0), size);
-                        window.SetBackgroundColor(TRgb(5,9,17));
-                        window.SetVisible(ETrue);
-                        window.Activate();
-                        const TRect full(0,0,size.iWidth,size.iHeight);
-                        // One diagnostic pass. Background identifies the active mesh
-                        // even if model geometry fails to appear or the next stage panics.
-                        const TRgb stageColors[3] = {
-                            TRgb(48, 12, 12), TRgb(12, 48, 12), TRgb(12, 12, 48)
-                            };
-                        for (TInt model = 0; model < KModelCount && model < 3; ++model)
+                        TRequestStatus eventStatus;
+                        TRequestStatus timerStatus;
+                        session.EventReady(&eventStatus);
+                        timer.After(timerStatus, 8000000);
+
+                        while (running)
                             {
-                            window.BeginRedraw(full);
-                            gc.Activate(window);
-                            gc.SetBrushStyle(CGraphicsContext::ESolidBrush);
-                            gc.SetBrushColor(stageColors[model]);
-                            gc.Clear(full);
-                            DrawWireframe(gc, KModels[model], size.iWidth, size.iHeight);
-                            gc.Deactivate();
-                            window.EndRedraw();
-                            session.Flush();
-                            User::After(8000000);
+                            User::WaitForAnyRequest();
+
+                            if (eventStatus != KRequestPending)
+                                {
+                                TWsEvent event;
+                                session.GetEvent(event);
+                                if (event.Type() == EEventRedraw)
+                                    {
+                                    TRect redraw = event.Redraw()->Rect();
+                                    DrawCurrentFrame(window, gc, redraw,
+                                        KModels[model], model,
+                                        size.iWidth, size.iHeight);
+                                    session.Flush();
+                                    }
+                                else if (event.Type() == EEventKey)
+                                    {
+                                    // Any key closes the diagnostic viewer.
+                                    running = EFalse;
+                                    }
+                                session.EventReady(&eventStatus);
+                                }
+
+                            if (timerStatus != KRequestPending)
+                                {
+                                ++elapsedStages;
+                                if (elapsedStages < KModelCount && elapsedStages < 3)
+                                    {
+                                    model = elapsedStages;
+                                    DrawCurrentFrame(window, gc, full,
+                                        KModels[model], model,
+                                        size.iWidth, size.iHeight);
+                                    session.Flush();
+                                    timer.After(timerStatus, 8000000);
+                                    }
+                                else if (elapsedStages == 3)
+                                    {
+                                    // Keep the pine tree visible for one minute,
+                                    // while still servicing redraw events.
+                                    timer.After(timerStatus, 60000000);
+                                    }
+                                else
+                                    {
+                                    running = EFalse;
+                                    }
+                                }
                             }
-                        // Keep the last stage on screen for one minute.
-                        User::After(60000000);
-                        window.Close();
+                        timer.Cancel();
+                        timer.Close();
                         }
-                    group.Close();
+                    window.Close();
                     }
+                group.Close();
                 }
             }
         }
     }
+
     RFbsSession::Disconnect();
     session.Close();
     delete cleanup;

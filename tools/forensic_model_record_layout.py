@@ -46,6 +46,11 @@ def main():
         dim_hits = [{"relative_offset":p,"endian":e,"width":w,"height":h,
                      "context_hex":rec[max(0,p-12):p+20].hex()}
                     for p,e,w,h in sorted(searches)]
+        coords = struct.unpack_from("<" + "h"*coordcount, rec, 14)
+        invalid_a = [i for i,v in enumerate(ia) if v >= vcount]
+        invalid_b = [i for i,v in enumerate(ib) if v >= uvcount]
+        tri_rows = [[ia[i:i+3], ib[i:i+3]] for i in range(0,len(ia),3)]
+        uv_pairs = list(zip(uv_a, uv_b))
         tex_header = struct.unpack_from("<3H", rec, cursor)
         report.append({
             "slot":slot,"name":name,"record_offset":off,"record_size":size,
@@ -56,6 +61,15 @@ def main():
             "uv_a_range":[min(uv_a),max(uv_a)],"uv_b_range":[min(uv_b),max(uv_b)],
             "uv_a_first_24":list(uv_a[:24]),"uv_b_first_24":list(uv_b[:24]),
             "indices_a_first_24":list(ia[:24]),"indices_b_first_24":list(ib[:24]),
+            "indices_a_stats":{"min":min(ia),"max":max(ia),"unique":len(set(ia)),
+                                "histogram":{str(k):ia.count(k) for k in sorted(set(ia))},
+                                "invalid_for_vertex_count":invalid_a},
+            "indices_b_stats":{"min":min(ib),"max":max(ib),"unique":len(set(ib)),
+                                "histogram":{str(k):ib.count(k) for k in sorted(set(ib))},
+                                "invalid_for_uv_count":invalid_b},
+            "all_triangle_stream_pairs":tri_rows,
+            "coordinate_triplets":[list(coords[i:i+3]) for i in range(0,len(coords),3)],
+            "uv_pairs_first_40":[list(x) for x in uv_pairs[:40]],
             "computed_texture_header_le":list(tex_header),
             "dimension_occurrences":dim_hits,
             "record_tail_hex":rec[max(0,cursor-32):].hex()

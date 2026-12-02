@@ -50,9 +50,11 @@ def read_model(data, idx_data, slot):
         position_tri = ix_a[i:i+3]
         uv_tri = ix_b[i:i+3]
         corners = []
-        for vi, ui in zip(position_tri, uv_tri):
-            if vi >= vertex_count:
-                raise ValueError(f"slot {slot}: position index {vi} outside {vertex_count} vertices")
+        for raw_vi, ui in zip(position_tri, uv_tri):
+            # Position indices are one-based; UV indices are zero-based.
+            vi = raw_vi - 1
+            if vi < 0 or vi >= vertex_count:
+                raise ValueError(f"slot {slot}: position index {raw_vi} outside one-based range 1..{vertex_count}")
             if ui >= uv_count:
                 raise ValueError(f"slot {slot}: UV index {ui} outside {uv_count} entries")
             corners.extend((vi, uv_a[ui], uv_b[ui]))

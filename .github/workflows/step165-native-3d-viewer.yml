@@ -44,10 +44,10 @@ jobs:
         run: |
           set -euo pipefail
           ZONE=source_bundle/shadowkey_step35_work/game_assets/The_Elder_Scrolls_Travels_Shadowkey/system/apps/6R51
+          python3 tools/forensic_model_record_layout.py "$ZONE"
           python3 tools/export_native_viewer_mesh.py "$ZONE"
           test -s source_bundle/host/step165/model_data.h
           cat source_bundle/host/step165/model_manifest.json
-          python3 tools/forensic_model_record_layout.py "$ZONE"
 
       - name: Configure and compile ARMv5 E32 application
         shell: bash

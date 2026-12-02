@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Export several indexed Shadowkey models and their embedded RGB444 textures.
+"""Export candidate Shadowkey meshes and embedded RGB444 textures.
 
-The record contains separate position indices and UV indices. Each triangle corner
-pairs one position index from the first index stream with one UV index from the second.
+The first index stream uses a repeating coordinate-table mapping (index modulo
+coordinate vertex count), retained from the earlier bottle geometry validation.
+The second stream selects entries from the two UV component tables. This remains
+a candidate interpretation pending comparison with the original engine.
 """
 import json, struct, sys
 from pathlib import Path
@@ -51,10 +53,10 @@ def read_model(data, idx_data, slot):
         uv_tri = ix_b[i:i+3]
         corners = []
         for raw_vi, ui in zip(position_tri, uv_tri):
-            # Position indices are one-based; UV indices are zero-based.
-            vi = raw_vi - 1
-            if vi < 0 or vi >= vertex_count:
-                raise ValueError(f"slot {slot}: position index {raw_vi} outside one-based range 1..{vertex_count}")
+            # The first stream spans three coordinate-table cycles in these
+            # records. Modulo mapping is the previously device-validated bottle
+            # geometry candidate; do not reinterpret as one-based indices.
+            vi = raw_vi % vertex_count
             if ui >= uv_count:
                 raise ValueError(f"slot {slot}: UV index {ui} outside {uv_count} entries")
             corners.extend((vi, uv_a[ui], uv_b[ui]))
@@ -114,7 +116,7 @@ def main():
         "vertices": len(m["vertices"]), "faces_exported": len(m["faces"]),
         "texture": [m["width"], m["height"]], "texture_type": m["texture_type"],
         "uv_max": m["uv_max"], "pixel_word_range": [min(m["pixels"]), max(m["pixels"])],
-        "index_mapping": "position_indices paired corner-by-corner with UV_indices"
+        "index_mapping": "position_index modulo coordinate_vertex_count; UV_index selects paired U/V table entries"
     } for m in models]
     (out / "model_manifest.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(json.dumps(report, indent=2))

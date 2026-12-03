@@ -45,19 +45,23 @@ def read_model(data, idx_data, slot):
     pixels = struct.unpack_from("<" + "H" * (width * height), data, p)
     if max(pixels) > 0xFFF:
         raise ValueError(f"slot {slot}: pixel data is not RGB444 candidate")
-    # Both index streams are independent triangle lists. The U and V
-    # tables have exactly one entry per triangle corner, so UVs are associated
-    # by corner ordinal within each stream, not by using stream B as UV indices.
+    # Structural evidence: stream A stays within the coordinate payload
+    # (0..coord_count-1), while stream B stays within the UV tables
+    # (0..uv_count-1). Treat them as paired position/UV indices, not as two
+    # independent triangle lists. Position indices still use the previously
+    # device-validated modulo mapping until the coordinate addressing is proven.
+    if max(ix_a) >= coord_count:
+        raise ValueError(f"slot {slot}: position index exceeds coordinate payload")
+    if max(ix_b) >= uv_count:
+        raise ValueError(f"slot {slot}: UV index exceeds UV tables")
     faces = []
-    for index_stream in (ix_a, ix_b):
-        for i in range(0, len(index_stream), 3):
-            tri = index_stream[i:i+3]
-            corners = []
-            for k, raw_vi in enumerate(tri):
-                vi = raw_vi % vertex_count
-                corner = i + k
-                corners.extend((vi, uv_a[corner], uv_b[corner]))
-            faces.append(corners)
+    for i in range(0, len(ix_a), 3):
+        corners = []
+        for k in range(3):
+            position_index = ix_a[i + k] % vertex_count
+            uv_index = ix_b[i + k]
+            corners.extend((position_index, uv_a[uv_index], uv_b[uv_index]))
+        faces.append(corners)
     if not faces:
         raise ValueError(f"slot {slot}: no triangles exported")
     return {
@@ -113,7 +117,7 @@ def main():
         "vertices": len(m["vertices"]), "faces_exported": len(m["faces"]),
         "texture": [m["width"], m["height"]], "texture_type": m["texture_type"],
         "uv_max": m["uv_max"], "pixel_word_range": [min(m["pixels"]), max(m["pixels"])],
-        "index_mapping": "both index streams are independent triangle lists; vertex index modulo coordinate_vertex_count; UV values assigned per corner ordinal from parallel U/V tables"
+        "index_mapping": "paired streams: A addresses coordinate payload and B indexes parallel U/V tables; position modulo mapping retained from geometry baseline"
     } for m in models]
     (out / "model_manifest.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(json.dumps(report, indent=2))

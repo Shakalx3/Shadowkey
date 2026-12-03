@@ -5,7 +5,7 @@ Record layout is based on the independent Shadowkey-RE extractor:
 7 little-endian u16 header fields; signed XYZ i16 coordinates; UV pairs as
 little-endian unsigned 8.8 fixed-point values; six u16 indices per face
 (position A/B/C followed by UV A/B/C); then texture-frame count, dimensions,
-and RGB565 pixels. The first texture frame is exported for this viewer.
+and 16-bit RGB444 pixel words. The first texture frame is exported for this viewer.
 """
 import json
 import struct
@@ -54,6 +54,8 @@ def read_model(data, idx_data, slot):
     if p + pixel_count * 2 * texture_frame_count > len(record):
         raise ValueError(f"slot {slot}: texture payload exceeds record")
     pixels = struct.unpack_from("<" + "H" * pixel_count, record, p)
+    if max(pixels) > 0x0FFF:
+        raise ValueError(f"slot {slot}: texture words exceed the RGB444 payload range")
 
     faces = []
     for face_no, (a, b, c, ua, ub, uc) in enumerate(raw_faces):
@@ -142,7 +144,7 @@ def main():
         "texture_frames": model["texture_frame_count"],
         "uv_raw_range_u_v": model["uv_raw_range"],
         "transparent_pixels_first_frame": model["transparent_pixels"],
-        "format": "faces=(vertexA,vertexB,vertexC,uvA,uvB,uvC); UV little-endian 8.8; texture RGB565; 0xF0F transparent key"
+        "format": "faces=(vertexA,vertexB,vertexC,uvA,uvB,uvC); UV little-endian 8.8; texture RGB444 in 16-bit words; 0xF0F transparent key"
     } for model in models]
     (out / "model_manifest.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(json.dumps(report, indent=2))

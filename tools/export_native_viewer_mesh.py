@@ -33,8 +33,10 @@ def read_model(data, idx_data, slot):
         raise ValueError(f"slot {slot}: zero geometry frames")
 
     p = 14
+    # Animated meshes store one XYZ coordinate block per geometry frame.
+    # Export the first pose, but skip every frame before the UV and face tables.
     coords = struct.unpack_from("<" + "h" * coord_count, record, p)
-    p += coord_count * 2
+    p += coord_count * 2 * geometry_frames
     vertices = [coords[i:i + 3] for i in range(0, coord_count, 3)]
 
     # UV values are little-endian unsigned 8.8 fixed-point pairs.

@@ -45,22 +45,20 @@ def read_model(data, idx_data, slot):
     pixels = struct.unpack_from("<" + "H" * (width * height), data, p)
     if max(pixels) > 0xFFF:
         raise ValueError(f"slot {slot}: pixel data is not RGB444 candidate")
+    # IMPORTANT: both index streams are independent triangle lists. This
+    # is how the original untextured viewer built the geometry. Do not pair
+    # stream A with stream B as position/UV indices: that drops half the faces.
     faces = []
-    if len(ix_a) != len(ix_b):
-        raise ValueError(f"slot {slot}: position/UV index stream length mismatch")
-    for i in range(0, len(ix_a), 3):
-        position_tri = ix_a[i:i+3]
-        uv_tri = ix_b[i:i+3]
-        corners = []
-        for raw_vi, ui in zip(position_tri, uv_tri):
-            # The first stream spans three coordinate-table cycles in these
-            # records. Modulo mapping is the previously device-validated bottle
-            # geometry candidate; do not reinterpret as one-based indices.
-            vi = raw_vi % vertex_count
-            if ui >= uv_count:
-                raise ValueError(f"slot {slot}: UV index {ui} outside {uv_count} entries")
-            corners.extend((vi, uv_a[ui], uv_b[ui]))
-        faces.append(corners)
+    for index_stream in (ix_a, ix_b):
+        for i in range(0, len(index_stream), 3):
+            tri = index_stream[i:i+3]
+            corners = []
+            for raw_vi in tri:
+                # Preserve the previously used geometry remap for the
+                # untextured viewer. UVs are deliberately disabled for now.
+                vi = raw_vi % vertex_count
+                corners.extend((vi, 0, 0))
+            faces.append(corners)
     if not faces:
         raise ValueError(f"slot {slot}: no triangles exported")
     return {
@@ -116,7 +114,7 @@ def main():
         "vertices": len(m["vertices"]), "faces_exported": len(m["faces"]),
         "texture": [m["width"], m["height"]], "texture_type": m["texture_type"],
         "uv_max": m["uv_max"], "pixel_word_range": [min(m["pixels"]), max(m["pixels"])],
-        "index_mapping": "position_index modulo coordinate_vertex_count; UV_index selects paired U/V table entries"
+        "index_mapping": "both index streams exported as independent triangle lists; vertex index modulo coordinate_vertex_count; UV disabled pending format validation"
     } for m in models]
     (out / "model_manifest.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(json.dumps(report, indent=2))

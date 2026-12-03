@@ -5,7 +5,7 @@
 #include <w32std.h>
 #include "model_data.h"
 
-// Textured multi-model validation build: bottle, barrel, pine tree, and wolf.
+// Textured multi-model validation build: bottle, barrel, and wolf.
 
 struct TProjectedPoint
     {
@@ -310,7 +310,7 @@ static TInt RunViewer()
                                     }
                                 else if (elapsedStages == KModelCount)
                                     {
-                                    // Keep the pine tree visible for one minute,
+                                    // Keep the wolf visible for one minute,
                                     // while still servicing redraw events.
                                     timer.After(timerStatus, 60000000);
                                     }

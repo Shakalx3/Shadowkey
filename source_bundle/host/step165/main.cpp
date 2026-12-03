@@ -114,8 +114,10 @@ static void RasterTriangle(TUint16* aPixels, TInt aStridePixels,
             TReal vv = (w0*v0 + w1*v1 + w2*v2) / aUvMaxV;
             TInt tx = ClampInt((TInt)(uu * (aModel.textureWidth - 1)), 0, aModel.textureWidth - 1);
             TInt ty = ClampInt((TInt)(vv * (aModel.textureHeight - 1)), 0, aModel.textureHeight - 1);
-            TUint16 source = aModel.texture[ty * aModel.textureWidth + tx];
-            aPixels[y * aStridePixels + x] = Convert444To565(source);
+            // Geometry-validation build: use a neutral flat surface.
+            // Texture/UV interpretation is intentionally bypassed until the
+            // original two independent index streams are fully understood.
+            aPixels[y * aStridePixels + x] = 0xC618;
             }
         }
     }

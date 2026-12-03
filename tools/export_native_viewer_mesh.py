@@ -45,19 +45,18 @@ def read_model(data, idx_data, slot):
     pixels = struct.unpack_from("<" + "H" * (width * height), data, p)
     if max(pixels) > 0xFFF:
         raise ValueError(f"slot {slot}: pixel data is not RGB444 candidate")
-    # IMPORTANT: both index streams are independent triangle lists. This
-    # is how the original untextured viewer built the geometry. Do not pair
-    # stream A with stream B as position/UV indices: that drops half the faces.
+    # Both index streams are independent triangle lists. The U and V
+    # tables have exactly one entry per triangle corner, so UVs are associated
+    # by corner ordinal within each stream, not by using stream B as UV indices.
     faces = []
     for index_stream in (ix_a, ix_b):
         for i in range(0, len(index_stream), 3):
             tri = index_stream[i:i+3]
             corners = []
-            for raw_vi in tri:
-                # Preserve the previously used geometry remap for the
-                # untextured viewer. UVs are deliberately disabled for now.
+            for k, raw_vi in enumerate(tri):
                 vi = raw_vi % vertex_count
-                corners.extend((vi, 0, 0))
+                corner = i + k
+                corners.extend((vi, uv_a[corner], uv_b[corner]))
             faces.append(corners)
     if not faces:
         raise ValueError(f"slot {slot}: no triangles exported")
@@ -114,7 +113,7 @@ def main():
         "vertices": len(m["vertices"]), "faces_exported": len(m["faces"]),
         "texture": [m["width"], m["height"]], "texture_type": m["texture_type"],
         "uv_max": m["uv_max"], "pixel_word_range": [min(m["pixels"]), max(m["pixels"])],
-        "index_mapping": "both index streams exported as independent triangle lists; vertex index modulo coordinate_vertex_count; UV disabled pending format validation"
+        "index_mapping": "both index streams are independent triangle lists; vertex index modulo coordinate_vertex_count; UV values assigned per corner ordinal from parallel U/V tables"
     } for m in models]
     (out / "model_manifest.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(json.dumps(report, indent=2))

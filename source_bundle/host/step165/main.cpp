@@ -72,6 +72,16 @@ static TInt ClampInt(TInt aValue, TInt aMin, TInt aMax)
     return aValue;
     }
 
+static TUint16 Convert444To565(TUint16 aPixel)
+    {
+    TInt r = (aPixel >> 8) & 15;
+    TInt g = (aPixel >> 4) & 15;
+    TInt b = aPixel & 15;
+    return (TUint16)(((r << 1 | r >> 3) << 11) |
+                     ((g << 2 | g >> 2) << 5) |
+                     (b << 1 | b >> 3));
+    }
+
 static TInt WrapTextureCoordinate(TInt aCoordinate, TInt aSize)
     {
     if (aSize <= 0) return 0;
@@ -112,13 +122,12 @@ static void RasterTriangle(TUint16* aPixels, TInt aStridePixels,
             TReal u = (w0*u0 + w1*u1 + w2*u2) / 256.0;
             TReal v = (w0*v0 + w1*v1 + w2*v2) / 256.0;
             TInt tx = WrapTextureCoordinate((TInt)u, aModel.textureWidth);
-            TInt ty = WrapTextureCoordinate((TInt)v, aModel.textureHeight);
-            ty = aModel.textureHeight - 1 - ty;
+            TInt ty = WrapTextureCoordinate(aModel.textureHeight - (TInt)v, aModel.textureHeight);
             TUint16 source = aModel.texture[ty * aModel.textureWidth + tx];
             // 0xF0F is the engine's transparent RGB565 key.
             if (source == 0x0F0F) continue;
-            // The embedded texels are already RGB565; do not reinterpret as RGB444.
-            aPixels[y * aStridePixels + x] = source;
+            // Embedded texels are packed RGB444; expand to the EColor64K framebuffer.
+            aPixels[y * aStridePixels + x] = Convert444To565(source);
             }
         }
     }

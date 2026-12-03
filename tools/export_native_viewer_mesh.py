@@ -12,7 +12,7 @@ import struct
 import sys
 from pathlib import Path
 
-SLOTS = (4, 5, 6)  # bottle, sbarrel, pinetree
+SLOTS = (4, 5, 68)  # bottle, sbarrel, wolf
 
 
 def read_model(data, idx_data, slot):

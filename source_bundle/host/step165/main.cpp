@@ -10,6 +10,8 @@
 struct TProjectedPoint
     {
     TPoint iPoint;
+    // Reciprocal camera depth: larger values are closer to the camera.
+    TReal iInvDepth;
     };
 
 static void CalculateModelBounds(const TModelData& aModel, TReal& aCenterX,
@@ -64,6 +66,7 @@ static void ProjectModel(const TModelData& aModel, TProjectedPoint* aOut,
         TReal f = focal / depth;
         aOut[i].iPoint = TPoint(aWidth / 2 + (TInt)(rx * f),
                                 aHeight / 2 - (TInt)(ry * f));
+        aOut[i].iInvDepth = 1.0 / depth;
         }
     }
 
@@ -98,7 +101,8 @@ static void RasterTriangle(TUint16* aPixels, TInt aStridePixels,
                            const TProjectedPoint& p1,
                            const TProjectedPoint& p2,
                            TReal u0, TReal v0, TReal u1, TReal v1,
-                           TReal u2, TReal v2, const TModelData& aModel)
+                           TReal u2, TReal v2, TReal* aDepthBuffer,
+                           const TModelData& aModel)
     {
     TInt minX = ClampInt(Min(Min(p0.iPoint.iX, p1.iPoint.iX), p2.iPoint.iX), 0, aWidth - 1);
     TInt maxX = ClampInt(Max(Max(p0.iPoint.iX, p1.iPoint.iX), p2.iPoint.iX), 0, aWidth - 1);
@@ -119,15 +123,25 @@ static void RasterTriangle(TUint16* aPixels, TInt aStridePixels,
             TReal w1 = ((y2-y0)*(px-x2) + (x0-x2)*(py-y2)) * inv;
             TReal w2 = 1.0 - w0 - w1;
             if (w0 < 0.0 || w1 < 0.0 || w2 < 0.0) continue;
+            // Perspective-correct interpolation is required because the wolf
+            // mesh has substantial depth variation.
+            TReal invDepth = w0*p0.iInvDepth + w1*p1.iInvDepth + w2*p2.iInvDepth;
+            TInt depthIndex = y * aWidth + x;
+            if (invDepth <= aDepthBuffer[depthIndex]) continue;
+
             // UV components are unsigned 8.8 fixed-point texel coordinates.
-            // The original assets use repeat addressing and a bottom-left UV origin.
-            TReal u = (w0*u0 + w1*u1 + w2*u2) / 256.0;
-            TReal v = (w0*v0 + w1*v1 + w2*v2) / 256.0;
+            // Divide the interpolated (UV / Z) values by interpolated (1 / Z).
+            TReal u = (w0*u0*p0.iInvDepth + w1*u1*p1.iInvDepth +
+                       w2*u2*p2.iInvDepth) / invDepth / 256.0;
+            TReal v = (w0*v0*p0.iInvDepth + w1*v1*p1.iInvDepth +
+                       w2*v2*p2.iInvDepth) / invDepth / 256.0;
             TInt tx = WrapTextureCoordinate((TInt)u, aModel.textureWidth);
             TInt ty = WrapTextureCoordinate(aModel.textureHeight - (TInt)v, aModel.textureHeight);
             TUint16 source = aModel.texture[ty * aModel.textureWidth + tx];
-            // 0xF0F is the engine's transparent RGB565 key.
+            // Transparent texels must not write depth: the surface behind them
+            // remains visible, matching the original texture-key behavior.
             if (source == 0x0F0F) continue;
+            aDepthBuffer[depthIndex] = invDepth;
             // Embedded texels are packed RGB444; expand to the EColor64K framebuffer.
             aPixels[y * aStridePixels + x] = Convert444To565(source);
             }
@@ -137,12 +151,21 @@ static void RasterTriangle(TUint16* aPixels, TInt aStridePixels,
 static void DrawTexturedModel(CFbsBitmap& aBitmap, const TModelData& aModel,
                               TInt aWidth, TInt aHeight, TReal aSinYaw, TReal aCosYaw)
     {
+    if (aModel.vertexCount <= 0 || aModel.vertexCount > 2048 ||
+        aWidth <= 0 || aHeight <= 0) return;
     TReal cx=0.0, cy=0.0, cz=0.0, scale=1.0;
     CalculateModelBounds(aModel, cx, cy, cz, scale);
-    if (aModel.vertexCount <= 0 || aModel.vertexCount > 2048) return;
     TProjectedPoint* projected = static_cast<TProjectedPoint*>(
         User::Alloc(sizeof(TProjectedPoint) * aModel.vertexCount));
     if (!projected) return;
+    TReal* depthBuffer = static_cast<TReal*>(
+        User::Alloc(sizeof(TReal) * aWidth * aHeight));
+    if (!depthBuffer)
+        {
+        User::Free(projected);
+        return;
+        }
+    for (TInt i = 0; i < aWidth * aHeight; ++i) depthBuffer[i] = 0.0;
     ProjectModel(aModel, projected, cx, cy, cz, scale, aWidth, aHeight, aSinYaw, aCosYaw);
 
     aBitmap.LockHeap(ETrue);
@@ -150,6 +173,7 @@ static void DrawTexturedModel(CFbsBitmap& aBitmap, const TModelData& aModel,
     if (!pixels)
         {
         aBitmap.UnlockHeap(ETrue);
+        User::Free(depthBuffer);
         User::Free(projected);
         return;
         }
@@ -164,9 +188,10 @@ static void DrawTexturedModel(CFbsBitmap& aBitmap, const TModelData& aModel,
         RasterTriangle(pixels, stride, aWidth, aHeight,
             projected[f.a], projected[f.b], projected[f.c],
             f.u0, f.v0, f.u1, f.v1, f.u2, f.v2,
-            aModel);
+            depthBuffer, aModel);
         }
     aBitmap.UnlockHeap(ETrue);
+    User::Free(depthBuffer);
     User::Free(projected);
     }
 

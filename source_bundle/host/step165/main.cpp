@@ -72,14 +72,12 @@ static TInt ClampInt(TInt aValue, TInt aMin, TInt aMax)
     return aValue;
     }
 
-static TUint16 Convert444To565(TUint16 aPixel)
+static TInt WrapTextureCoordinate(TInt aCoordinate, TInt aSize)
     {
-    TInt r = (aPixel >> 8) & 15;
-    TInt g = (aPixel >> 4) & 15;
-    TInt b = aPixel & 15;
-    return (TUint16)(((r << 1 | r >> 3) << 11) |
-                     ((g << 2 | g >> 2) << 5) |
-                     (b << 1 | b >> 3));
+    if (aSize <= 0) return 0;
+    TInt result = aCoordinate % aSize;
+    if (result < 0) result += aSize;
+    return result;
     }
 
 static void RasterTriangle(TUint16* aPixels, TInt aStridePixels,
@@ -88,8 +86,7 @@ static void RasterTriangle(TUint16* aPixels, TInt aStridePixels,
                            const TProjectedPoint& p1,
                            const TProjectedPoint& p2,
                            TReal u0, TReal v0, TReal u1, TReal v1,
-                           TReal u2, TReal v2, const TModelData& aModel,
-                           TReal aUvMaxU, TReal aUvMaxV)
+                           TReal u2, TReal v2, const TModelData& aModel)
     {
     TInt minX = ClampInt(Min(Min(p0.iPoint.iX, p1.iPoint.iX), p2.iPoint.iX), 0, aWidth - 1);
     TInt maxX = ClampInt(Max(Max(p0.iPoint.iX, p1.iPoint.iX), p2.iPoint.iX), 0, aWidth - 1);
@@ -110,12 +107,18 @@ static void RasterTriangle(TUint16* aPixels, TInt aStridePixels,
             TReal w1 = ((y2-y0)*(px-x2) + (x0-x2)*(py-y2)) * inv;
             TReal w2 = 1.0 - w0 - w1;
             if (w0 < 0.0 || w1 < 0.0 || w2 < 0.0) continue;
-            TReal uu = (w0*u0 + w1*u1 + w2*u2) / aUvMaxU;
-            TReal vv = (w0*v0 + w1*v1 + w2*v2) / aUvMaxV;
-            TInt tx = ClampInt((TInt)(uu * (aModel.textureWidth - 1)), 0, aModel.textureWidth - 1);
-            TInt ty = ClampInt((TInt)(vv * (aModel.textureHeight - 1)), 0, aModel.textureHeight - 1);
+            // UV components are unsigned 8.8 fixed-point texel coordinates.
+            // The original assets use repeat addressing and a bottom-left UV origin.
+            TReal u = (w0*u0 + w1*u1 + w2*u2) / 256.0;
+            TReal v = (w0*v0 + w1*v1 + w2*v2) / 256.0;
+            TInt tx = WrapTextureCoordinate((TInt)u, aModel.textureWidth);
+            TInt ty = WrapTextureCoordinate((TInt)v, aModel.textureHeight);
+            ty = aModel.textureHeight - 1 - ty;
             TUint16 source = aModel.texture[ty * aModel.textureWidth + tx];
-            aPixels[y * aStridePixels + x] = Convert444To565(source);
+            // 0xF0F is the engine's transparent RGB565 key.
+            if (source == 0x0F0F) continue;
+            // The embedded texels are already RGB565; do not reinterpret as RGB444.
+            aPixels[y * aStridePixels + x] = source;
             }
         }
     }
@@ -131,13 +134,6 @@ static void DrawTexturedModel(CFbsBitmap& aBitmap, const TModelData& aModel,
     if (!projected) return;
     ProjectModel(aModel, projected, cx, cy, cz, scale, aWidth, aHeight);
 
-    TReal uvMaxU = 1.0, uvMaxV = 1.0;
-    for (TInt i=0; i<aModel.faceCount; ++i)
-        {
-        const TModelFace& f = aModel.faces[i];
-        if (f.u0 > uvMaxU) uvMaxU=f.u0; if (f.u1 > uvMaxU) uvMaxU=f.u1; if (f.u2 > uvMaxU) uvMaxU=f.u2;
-        if (f.v0 > uvMaxV) uvMaxV=f.v0; if (f.v1 > uvMaxV) uvMaxV=f.v1; if (f.v2 > uvMaxV) uvMaxV=f.v2;
-        }
     aBitmap.LockHeap(ETrue);
     TUint16* pixels = reinterpret_cast<TUint16*>(aBitmap.DataAddress());
     if (!pixels)
@@ -157,7 +153,7 @@ static void DrawTexturedModel(CFbsBitmap& aBitmap, const TModelData& aModel,
         RasterTriangle(pixels, stride, aWidth, aHeight,
             projected[f.a], projected[f.b], projected[f.c],
             f.u0, f.v0, f.u1, f.v1, f.u2, f.v2,
-            aModel, uvMaxU, uvMaxV);
+            aModel);
         }
     aBitmap.UnlockHeap(ETrue);
     User::Free(projected);

@@ -39,18 +39,20 @@ def read_model(data, idx_data, slot):
     p += coord_count * 2 * geometry_frames
     vertices = [coords[i:i + 3] for i in range(0, coord_count, 3)]
 
-    # Match the proven bottle/barrel/tree parser: two big-endian component
-    # arrays, not packed 8.8 pairs indexed from a face record.
-    uv_a = struct.unpack_from(">" + "H" * (uv_count * 2), record, p)
+    # Preserve the successful bottle/barrel/tree interpretation:
+    # the 6 indices in each record are two independent triangle streams,
+    # not a position triplet followed by UV indices. Split the packed 8.8
+    # table into parallel U and V component arrays; UVs follow corner order.
+    packed_uvs = struct.unpack_from("<" + "I" * uv_count, record, p)
     p += uv_count * 4
-    uv_b = struct.unpack_from(">" + "H" * (uv_count * 2), record, p)
-    p += uv_count * 4
+    uv_a = [value & 0xFFFF for value in packed_uvs]
+    uv_b = [(value >> 16) & 0xFFFF for value in packed_uvs]
 
-    index_count = triangle_count * 3
-    ix_a = struct.unpack_from("<" + "H" * index_count, record, p)
-    p += index_count * 2
-    ix_b = struct.unpack_from("<" + "H" * index_count, record, p)
-    p += index_count * 2
+    raw_faces = [
+        struct.unpack_from("<6H", record, p + face_no * 12)
+        for face_no in range(triangle_count)
+    ]
+    p += triangle_count * 12
 
     texture_type, width, height = struct.unpack_from("<3H", record, p)
     p += 6
@@ -62,20 +64,13 @@ def read_model(data, idx_data, slot):
     if max(pixels) > 0x0FFF:
         raise ValueError(f"slot {slot}: texture words are not RGB444")
 
-    # Preserve the old viewer's independently rendered index streams and
-    # modulo position mapping. UV assignment is by triangle-corner ordinal.
     faces = []
-    for stream_name, stream in (("A", ix_a), ("B", ix_b)):
-        for i in range(0, len(stream), 3):
-            tri = stream[i:i + 3]
+    for stream_name, component in (("A", 0), ("B", 1)):
+        for face_no, raw in enumerate(raw_faces):
+            tri = raw[component * 3:component * 3 + 3]
             corners = []
-            for k, raw_index in enumerate(tri):
-                if raw_index >= coord_count:
-                    raise ValueError(
-                        f"slot {slot}: stream {stream_name} index {raw_index} "
-                        f"exceeds coordinate payload"
-                    )
-                corner = i + k
+            for corner_no, raw_index in enumerate(tri):
+                corner = face_no * 3 + corner_no
                 if corner >= len(uv_a) or corner >= len(uv_b):
                     raise ValueError(f"slot {slot}: UV corner {corner} outside component arrays")
                 vertex_index = raw_index % vertex_count
@@ -91,7 +86,7 @@ def read_model(data, idx_data, slot):
         "texture_type": texture_type, "width": width, "height": height,
         "pixels": pixels, "uv_max": [max(uv_a), max(uv_b)],
         "transparent_pixels": sum(1 for value in pixels if value == 0x0F0F),
-        "index_mapping": "two independent triangle streams; position=index%vertex_count; UV components assigned by corner ordinal"
+        "index_mapping": "each six-index record split into two independent triangle streams; position=index%vertex_count; packed UV split into U/V arrays and assigned by corner ordinal"
     }
 
 

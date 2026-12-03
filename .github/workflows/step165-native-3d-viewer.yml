@@ -89,7 +89,7 @@ jobs:
           gh release create "$tag" stage/Shadowkey3DViewer.exe \
             --repo "$GITHUB_REPOSITORY" \
             --title "Shadowkey Step165 native 3D viewer E32" \
-            --notes "Native S60 3rd Edition FP1 viewer prototype. Game bottle mesh is an initial candidate reconstruction."
+            --notes "Native S60 3rd Edition FP1 viewer prototype. Mesh records use the corrected Shadowkey face/UV layout."
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
   package-sis:
@@ -147,9 +147,11 @@ jobs:
           & $env:MAKESIS -v stage/Shadowkey3DViewer.pkg stage/Shadowkey3DViewer.sis
           if ($LASTEXITCODE -ne 0) { throw "makesis failed" }
           if (!(Test-Path stage/Shadowkey3DViewer.sis)) { throw "SIS was not generated" }
-          $hash = (Get-FileHash stage/Shadowkey3DViewer.sis -Algorithm SHA256).Hash
+          $versionedSis = "stage/Shadowkey3DViewer-$env:GITHUB_RUN_ID.sis"
+          Copy-Item stage/Shadowkey3DViewer.sis $versionedSis
+          $hash = (Get-FileHash $versionedSis -Algorithm SHA256).Hash
           "SIS SHA256: $hash"
-          "SIS bytes: $((Get-Item stage/Shadowkey3DViewer.sis).Length)"
+          "SIS bytes: $((Get-Item $versionedSis).Length)"
 
       - name: Publish test SIS
         if: success()
@@ -158,8 +160,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = "shadowkey-step165-sis-$env:GITHUB_RUN_ID"
-          $hash = (Get-FileHash stage/Shadowkey3DViewer.sis -Algorithm SHA256).Hash
-          gh release create $tag stage/Shadowkey3DViewer.sis --repo $env:GITHUB_REPOSITORY --title "Shadowkey Step165 native 3D viewer SIS" --notes "Install on Nokia N95 / S60 3rd Edition FP1. Prototype shows a three original models (bottle, barrel, pine tree) with software-rendered RGB444 texture candidates extracted from models.huge. SHA256: $hash"
+          $versionedSis = "stage/Shadowkey3DViewer-$env:GITHUB_RUN_ID.sis"
+          $hash = (Get-FileHash $versionedSis -Algorithm SHA256).Hash
+          gh release create $tag $versionedSis --repo $env:GITHUB_REPOSITORY --title "Shadowkey Step165 native 3D viewer SIS" --notes "Install on Nokia N95 / S60 3rd Edition FP1. Uses verified face records, little-endian 8.8 UV pairs, RGB444 texture words and 0xF0F transparency key. SHA256: $hash"
           if ($LASTEXITCODE -ne 0) { throw "GitHub release publication failed" }
 
       - name: Publish SIS and build logs as workflow artifact
@@ -168,7 +171,7 @@ jobs:
         with:
           name: shadowkey-step165-native-3d-viewer
           path: |
-            stage/Shadowkey3DViewer.sis
+            stage/Shadowkey3DViewer-*.sis
             stage/Shadowkey3DViewer.exe
             stage/Shadowkey3DViewer.pkg
             stage/epocrc.log

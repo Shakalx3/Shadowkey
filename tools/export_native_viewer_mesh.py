@@ -58,12 +58,12 @@ def read_model(data, idx_data, slot):
         corners = []
         for corner_no in range(3):
             corner = face_no * 3 + corner_no
-            vertex_index = vertex_indices[corner]
+            # Position references are component-stream offsets: the X/Y/Z
+            # planes are concatenated, so reduce the raw reference modulo the
+            # actual vertex count to recover the vertex number.
+            raw_vertex_index = vertex_indices[corner]
+            vertex_index = raw_vertex_index % vertex_count
             uv_index = uv_indices[corner]
-            if vertex_index >= vertex_count:
-                raise ValueError(
-                    f"slot {slot}: vertex index {vertex_index} outside {vertex_count}"
-                )
             if uv_index >= uv_count:
                 raise ValueError(
                     f"slot {slot}: UV index {uv_index} outside {uv_count}"
@@ -103,7 +103,7 @@ def read_model(data, idx_data, slot):
         "texture_type": texture_type, "width": width, "height": height,
         "pixels": pixels, "uv_max": [max(uv_u), max(uv_v)],
         "transparent_pixels": sum(1 for value in pixels if value == 0x0F0F),
-        "index_mapping": "separate big-endian U/V tables; little-endian stream A selects vertex and stream B selects UV entry"
+        "index_mapping": "big-endian U/V tables; little-endian stream A is a component-plane vertex reference reduced modulo vertex_count; stream B directly selects UV entry"
     }
 
 

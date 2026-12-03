@@ -39,20 +39,37 @@ def read_model(data, idx_data, slot):
     p += coord_count * 2 * geometry_frames
     vertices = [coords[i:i + 3] for i in range(0, coord_count, 3)]
 
-    # Preserve the successful bottle/barrel/tree interpretation:
-    # the 6 indices in each record are two independent triangle streams,
-    # not a position triplet followed by UV indices. Split the packed 8.8
-    # table into parallel U and V component arrays; UVs follow corner order.
-    packed_uvs = struct.unpack_from("<" + "I" * uv_count, record, p)
-    p += uv_count * 4
-    uv_a = [value & 0xFFFF for value in packed_uvs]
-    uv_b = [(value >> 16) & 0xFFFF for value in packed_uvs]
+    # Shadowkey stores two separate big-endian UV component tables,
+    # followed by two independent little-endian index streams:
+    # stream A = vertex indices, stream B = UV indices.
+    # Do not reinterpret these as packed UV words or split six-index rows.
+    uv_u = struct.unpack_from(">" + "H" * uv_count, record, p)
+    p += uv_count * 2
+    uv_v = struct.unpack_from(">" + "H" * uv_count, record, p)
+    p += uv_count * 2
 
-    raw_faces = [
-        struct.unpack_from("<6H", record, p + face_no * 12)
-        for face_no in range(triangle_count)
-    ]
-    p += triangle_count * 12
+    vertex_indices = struct.unpack_from("<" + "H" * (triangle_count * 3), record, p)
+    p += triangle_count * 3 * 2
+    uv_indices = struct.unpack_from("<" + "H" * (triangle_count * 3), record, p)
+    p += triangle_count * 3 * 2
+
+    faces = []
+    for face_no in range(triangle_count):
+        corners = []
+        for corner_no in range(3):
+            corner = face_no * 3 + corner_no
+            vertex_index = vertex_indices[corner]
+            uv_index = uv_indices[corner]
+            if vertex_index >= vertex_count:
+                raise ValueError(
+                    f"slot {slot}: vertex index {vertex_index} outside {vertex_count}"
+                )
+            if uv_index >= uv_count:
+                raise ValueError(
+                    f"slot {slot}: UV index {uv_index} outside {uv_count}"
+                )
+            corners.extend((vertex_index, uv_u[uv_index], uv_v[uv_index]))
+        faces.append(corners)
 
     texture_type, width, height = struct.unpack_from("<3H", record, p)
     p += 6
@@ -84,9 +101,9 @@ def read_model(data, idx_data, slot):
         "header": list(header), "geometry_frames": geometry_frames,
         "vertices": vertices, "faces": faces,
         "texture_type": texture_type, "width": width, "height": height,
-        "pixels": pixels, "uv_max": [max(uv_a), max(uv_b)],
+        "pixels": pixels, "uv_max": [max(uv_u), max(uv_v)],
         "transparent_pixels": sum(1 for value in pixels if value == 0x0F0F),
-        "index_mapping": "each six-index record split into two independent triangle streams; position=index%vertex_count; packed UV split into U/V arrays and assigned by corner ordinal"
+        "index_mapping": "separate big-endian U/V tables; little-endian stream A selects vertex and stream B selects UV entry"
     }
 
 

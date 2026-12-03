@@ -101,7 +101,7 @@ def main():
     data = (zone / "models.huge").read_bytes()
     idx_data = (zone / "models.idx").read_bytes()
     models = [read_model(data, idx_data, slot) for slot in SLOTS]
-    names = {4: "bottle", 5: "sbarrel", 6: "pinetree"}
+    names = {4: "bottle", 5: "sbarrel", 6: "pinetree", 68: "wolf"}
     out = Path("source_bundle/host/step165")
     out.mkdir(parents=True, exist_ok=True)
 

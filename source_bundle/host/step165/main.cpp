@@ -5,7 +5,7 @@
 #include <w32std.h>
 #include "model_data.h"
 
-// Textured multi-model validation build: bottle, barrel, and wolf.
+// Single-model wolf viewer with continuous software-rendered rotation.
 
 struct TProjectedPoint
     {
@@ -44,7 +44,7 @@ static void CalculateModelBounds(const TModelData& aModel, TReal& aCenterX,
 
 static void ProjectModel(const TModelData& aModel, TProjectedPoint* aOut,
                          TReal aCX, TReal aCY, TReal aCZ, TReal aScale,
-                         TInt aWidth, TInt aHeight)
+                         TInt aWidth, TInt aHeight, TReal aSinYaw, TReal aCosYaw)
     {
     const TReal focal = (aWidth < aHeight ? aWidth : aHeight) * 1.05;
     for (TInt i = 0; i < aModel.vertexCount; ++i)
@@ -52,9 +52,11 @@ static void ProjectModel(const TModelData& aModel, TProjectedPoint* aOut,
         TReal x = (aModel.vertices[i].x / 256.0 - aCX) * aScale;
         TReal y = (aModel.vertices[i].y / 256.0 - aCY) * aScale;
         TReal z = (aModel.vertices[i].z / 256.0 - aCZ) * aScale;
-        // A fixed three-quarter view; rotation is intentionally out of scope.
-        TReal rx = x * 0.8660254 + z * 0.5;
-        TReal rz = -x * 0.5 + z * 0.8660254;
+        // Rotate the wolf around its vertical axis before applying the camera angle.
+        TReal modelX = x * aCosYaw + z * aSinYaw;
+        TReal modelZ = -x * aSinYaw + z * aCosYaw;
+        TReal rx = modelX * 0.8660254 + modelZ * 0.5;
+        TReal rz = -modelX * 0.5 + modelZ * 0.8660254;
         TReal ry = y * 0.9063078 - rz * 0.4226183;
         TReal rz2 = y * 0.4226183 + rz * 0.9063078;
         TReal depth = rz2 + 3.6;
@@ -133,7 +135,7 @@ static void RasterTriangle(TUint16* aPixels, TInt aStridePixels,
     }
 
 static void DrawTexturedModel(CFbsBitmap& aBitmap, const TModelData& aModel,
-                              TInt aWidth, TInt aHeight)
+                              TInt aWidth, TInt aHeight, TReal aSinYaw, TReal aCosYaw)
     {
     TReal cx=0.0, cy=0.0, cz=0.0, scale=1.0;
     CalculateModelBounds(aModel, cx, cy, cz, scale);
@@ -141,7 +143,7 @@ static void DrawTexturedModel(CFbsBitmap& aBitmap, const TModelData& aModel,
     TProjectedPoint* projected = static_cast<TProjectedPoint*>(
         User::Alloc(sizeof(TProjectedPoint) * aModel.vertexCount));
     if (!projected) return;
-    ProjectModel(aModel, projected, cx, cy, cz, scale, aWidth, aHeight);
+    ProjectModel(aModel, projected, cx, cy, cz, scale, aWidth, aHeight, aSinYaw, aCosYaw);
 
     aBitmap.LockHeap(ETrue);
     TUint16* pixels = reinterpret_cast<TUint16*>(aBitmap.DataAddress());
@@ -237,26 +239,30 @@ static TInt RunViewer()
                     window.SetVisible(ETrue);
                     window.Activate();
 
-                    TInt model = 0;
-                    TInt elapsedStages = 0;
                     TBool running = ETrue;
                     const TRect full(0,0,size.iWidth,size.iHeight);
+                    // Begin at a useful three-quarter angle; advance smoothly
+                    // around the vertical axis at roughly one full turn per 18 s.
+                    TReal sinYaw = 0.3428978;
+                    TReal cosYaw = 0.9393727;
+                    const TReal stepSin = 0.0349929;
+                    const TReal stepCos = 0.9993876;
+                    TInt rotationFrames = 0;
 
-                    // Render the current model into a 16-bit framebuffer.
-                    // Window Server redraws then only blit this completed image.
+                    // This build contains only the wolf mesh.
                     CFbsBitmap frame;
                     error = frame.Create(size, EColor64K);
                     if (error == KErrNone)
                         {
-                        DrawTexturedModel(frame, KModels[model],
-                                          size.iWidth, size.iHeight);
+                        DrawTexturedModel(frame, KModels[0],
+                                          size.iWidth, size.iHeight,
+                                          sinYaw, cosYaw);
                         window.Invalidate(full);
                         session.Flush();
                         }
 
-                    // Handle window-server redraw requests and the model timer
-                    // concurrently. This keeps the window valid after lock/unlock,
-                    // obscuring, and other screen transitions.
+                    // Keep servicing Window Server events while the timer
+                    // advances the wolf's rotation and rebuilds its framebuffer.
                     RTimer timer;
                     error = timer.CreateLocal();
                     if (error == KErrNone)
@@ -266,7 +272,7 @@ static TInt RunViewer()
                         TRequestStatus timerStatus;
                         session.EventReady(&eventStatus);
                         session.RedrawReady(&redrawStatus);
-                        timer.After(timerStatus, 8000000);
+                        timer.After(timerStatus, 150000);
 
                         while (running)
                             {
@@ -296,28 +302,25 @@ static TInt RunViewer()
 
                             if (timerStatus != KRequestPending)
                                 {
-                                ++elapsedStages;
-                                if (elapsedStages < KModelCount)
+                                // Incremental rotation avoids expensive trig calls
+                                // on the N95; renormalize periodically to limit drift.
+                                TReal nextSin = sinYaw * stepCos + cosYaw * stepSin;
+                                TReal nextCos = cosYaw * stepCos - sinYaw * stepSin;
+                                sinYaw = nextSin;
+                                cosYaw = nextCos;
+                                if ((++rotationFrames & 63) == 0)
                                     {
-                                    model = elapsedStages;
-                                    // Rebuild the textured framebuffer, then request
-                                    // a normal Window Server repaint.
-                                    DrawTexturedModel(frame, KModels[model],
-                                                      size.iWidth, size.iHeight);
-                                    window.Invalidate(full);
-                                    session.Flush();
-                                    timer.After(timerStatus, 8000000);
+                                    TReal norm = sinYaw * sinYaw + cosYaw * cosYaw;
+                                    TReal invNorm = 1.0 / norm;
+                                    sinYaw *= invNorm;
+                                    cosYaw *= invNorm;
                                     }
-                                else if (elapsedStages == KModelCount)
-                                    {
-                                    // Keep the wolf visible for one minute,
-                                    // while still servicing redraw events.
-                                    timer.After(timerStatus, 60000000);
-                                    }
-                                else
-                                    {
-                                    running = EFalse;
-                                    }
+                                DrawTexturedModel(frame, KModels[0],
+                                                  size.iWidth, size.iHeight,
+                                                  sinYaw, cosYaw);
+                                window.Invalidate(full);
+                                session.Flush();
+                                timer.After(timerStatus, 150000);
                                 }
                             }
                         timer.Cancel();

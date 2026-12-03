@@ -132,11 +132,17 @@ static void RasterTriangle(TUint16* aPixels, TInt aStridePixels,
             // UV components are unsigned 8.8 fixed-point texel coordinates.
             // Divide the interpolated (UV / Z) values by interpolated (1 / Z).
             TReal u = (w0*u0*p0.iInvDepth + w1*u1*p1.iInvDepth +
-                       w2*u2*p2.iInvDepth) / invDepth / 256.0;
+                       w2*u2*p2.iInvDepth) / invDepth;
             TReal v = (w0*v0*p0.iInvDepth + w1*v1*p1.iInvDepth +
-                       w2*v2*p2.iInvDepth) / invDepth / 256.0;
-            TInt tx = WrapTextureCoordinate((TInt)u, aModel.textureWidth);
-            TInt ty = WrapTextureCoordinate(aModel.textureHeight - (TInt)v, aModel.textureHeight);
+                       w2*v2*p2.iInvDepth) / invDepth;
+            // Match the successful bottle/barrel/tree viewer: UV component
+            // values are normalized by their model-specific maxima.
+            TReal maxU = (aModel.uvMaxU > 0 ? aModel.uvMaxU : 1);
+            TReal maxV = (aModel.uvMaxV > 0 ? aModel.uvMaxV : 1);
+            TInt tx = ClampInt((TInt)(u / maxU * (aModel.textureWidth - 1)),
+                               0, aModel.textureWidth - 1);
+            TInt ty = ClampInt((TInt)(v / maxV * (aModel.textureHeight - 1)),
+                               0, aModel.textureHeight - 1);
             TUint16 source = aModel.texture[ty * aModel.textureWidth + tx];
             // Transparent texels must not write depth: the surface behind them
             // remains visible, matching the original texture-key behavior.

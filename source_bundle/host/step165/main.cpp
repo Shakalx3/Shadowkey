@@ -170,31 +170,6 @@ static void DrawTexturedModel(CFbsBitmap& aBitmap, const TModelData& aModel,
     User::Free(projected);
     }
 
-static void DrawWireframe(CWindowGc& aGc, const TModelData& aModel,
-                             TInt aWidth, TInt aHeight)
-    {
-    if (aModel.vertexCount <= 0 || aModel.vertexCount > 2048) return;
-    if (aModel.vertexCount <= 0 || aModel.vertexCount > 2048 || aModel.faceCount <= 0) return;
-    TReal cx=0.0, cy=0.0, cz=0.0, scale=1.0;
-    CalculateModelBounds(aModel, cx, cy, cz, scale);
-    TProjectedPoint* projected = static_cast<TProjectedPoint*>(
-        User::Alloc(sizeof(TProjectedPoint) * aModel.vertexCount));
-    if (!projected) return;
-    ProjectModel(aModel, projected, cx, cy, cz, scale, aWidth, aHeight);
-    aGc.SetPenColor(TRgb(210,220,235));
-    for (TInt i=0; i<aModel.faceCount; ++i)
-        {
-        const TModelFace& f = aModel.faces[i];
-        if (f.a < 0 || f.b < 0 || f.c < 0 ||
-            f.a >= aModel.vertexCount || f.b >= aModel.vertexCount ||
-            f.c >= aModel.vertexCount) continue;
-        aGc.DrawLine(projected[f.a].iPoint, projected[f.b].iPoint);
-        aGc.DrawLine(projected[f.b].iPoint, projected[f.c].iPoint);
-        aGc.DrawLine(projected[f.c].iPoint, projected[f.a].iPoint);
-        }
-    User::Free(projected);
-    }
-
 static void DrawCurrentFrame(RWindow& aWindow, CWindowGc& aGc,
                              const TRect& aRect, CFbsBitmap& aBitmap)
     {
@@ -242,11 +217,11 @@ static TInt RunViewer()
                     TBool running = ETrue;
                     const TRect full(0,0,size.iWidth,size.iHeight);
                     // Begin at a useful three-quarter angle; advance smoothly
-                    // around the vertical axis at roughly one full turn per 18 s.
+                    // around the vertical axis at roughly one full turn per 20 s.
                     TReal sinYaw = 0.3428978;
                     TReal cosYaw = 0.9393727;
-                    const TReal stepSin = 0.0349929;
-                    const TReal stepCos = 0.9993876;
+                    const TReal stepSin = 0.05233596;
+                    const TReal stepCos = 0.9986295;
                     TInt rotationFrames = 0;
 
                     // This build contains only the wolf mesh.
@@ -311,9 +286,9 @@ static TInt RunViewer()
                                 if ((++rotationFrames & 63) == 0)
                                     {
                                     TReal norm = sinYaw * sinYaw + cosYaw * cosYaw;
-                                    TReal invNorm = 1.0 / norm;
-                                    sinYaw *= invNorm;
-                                    cosYaw *= invNorm;
+                                    TReal correction = 0.5 * (3.0 - norm);
+                                    sinYaw *= correction;
+                                    cosYaw *= correction;
                                     }
                                 DrawTexturedModel(frame, KModels[0],
                                                   size.iWidth, size.iHeight,

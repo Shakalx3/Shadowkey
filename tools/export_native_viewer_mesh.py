@@ -37,7 +37,13 @@ def read_model(data, idx_data, slot):
     coords = struct.unpack_from("<" + "h" * coord_count, record, p)
     # The record stores all animation poses before its UV/index tables.
     p += coord_count * 2 * geometry_frames
-    vertices = [coords[i:i + 3] for i in range(0, coord_count, 3)]
+    # Coordinates are stored as three consecutive component planes (all X,
+    # then all Y, then all Z), not as interleaved XYZ triplets. The index
+    # stream references a vertex by its offset within those planes.
+    vertices = [
+        (coords[i], coords[i + vertex_count], coords[i + 2 * vertex_count])
+        for i in range(vertex_count)
+    ]
 
     # Shadowkey stores two separate big-endian UV component tables,
     # followed by two independent little-endian index streams:

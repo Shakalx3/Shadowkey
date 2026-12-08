@@ -2,7 +2,7 @@
 #include <appinfo.rh>
 
 UID2 KUidAppRegistrationResourceFile
-UID3 0xE000BEF1
+UID3 0xE000BEF2
 
 RESOURCE APP_REGISTRATION_INFO
 {

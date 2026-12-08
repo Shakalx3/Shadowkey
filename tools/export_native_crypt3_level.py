@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+"""Export a compact walkability grid and a 64x64 Crypt3 wall texture for step166."""
+from __future__ import annotations
+import pathlib
+import struct
+import zlib
+
+WIDTH = 64
+HEIGHT = 64
+GRID_W = 128
+GRID_H = 128
+
+def decode(path: pathlib.Path) -> bytes:
+    blob = path.read_bytes()
+    declared = struct.unpack_from("<I", blob)[0]
+    raw = zlib.decompress(blob[4:])
+    if len(raw) != declared:
+        raise ValueError(f"{path.name}: decoded size mismatch")
+    return raw
+
+def rgb565(r: int, g: int, b: int) -> int:
+    return ((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3)
+
+def write_array(out, ctype: str, name: str, values: list[int], per_line: int = 16) -> None:
+    out.write(f"static const {ctype} {name}[{len(values)}] = {{\n")
+    for i in range(0, len(values), per_line):
+        out.write("    " + ", ".join(str(v) for v in values[i:i+per_line]) + ",\n")
+    out.write("};\n\n")
+
+def main() -> None:
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("zone", type=pathlib.Path)
+    ap.add_argument("output", type=pathlib.Path)
+    args = ap.parse_args()
+    root = args.zone
+
+    zmp = decode(root / "Crypt3.zmp")
+    if len(zmp) < 132 or zmp[:6] != b"Crypt3":
+        raise ValueError("invalid Crypt3.zmp header")
+    width, height = struct.unpack_from("<HH", zmp, 128)
+    if (width, height) != (GRID_W, GRID_H):
+        raise ValueError(f"unexpected grid size {width}x{height}")
+    if len(zmp) != 132 + width * height * 6:
+        raise ValueError("unexpected Crypt3 grid payload size")
+    walkable = []
+    for i in range(width * height):
+        field0 = struct.unpack_from("<H", zmp, 132 + i * 6)[0]
+        walkable.append(1 if field0 == 0 else 0)
+
+    ztx = decode(root / "Crypt3.ztx")
+    palette = (root / "Crypt3.pal").read_bytes()
+    if len(ztx) != 1 + 768 * 384 or len(palette) != 768:
+        raise ValueError("unexpected Crypt3 texture or palette size")
+    source = ztx[1:]
+    # The first atlas strip is the stone-block wall material. It is a provisional
+    # crop; exact per-cell material/UV selection is still being reverse engineered.
+    texture = []
+    for y in range(HEIGHT):
+        for x in range(WIDTH):
+            index = source[y * 768 + x]
+            r, g, b = palette[index * 3:index * 3 + 3]
+            texture.append(rgb565(r, g, b))
+
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    with args.output.open("w", encoding="ascii", newline="\n") as out:
+        out.write("// Generated from Crypt3.zmp and Crypt3.ztx; do not edit by hand.\n")
+        out.write("#ifndef SHADOWKEY_CRYPT3_LEVEL_DATA_H\n#define SHADOWKEY_CRYPT3_LEVEL_DATA_H\n\n")
+        out.write("static const TInt KLevelWidth = 128;\n")
+        out.write("static const TInt KLevelHeight = 128;\n")
+        out.write("static const TInt KWallTextureWidth = 64;\n")
+        out.write("static const TInt KWallTextureHeight = 64;\n\n")
+        write_array(out, "TUint8", "KLevelWalkable", walkable, 32)
+        write_array(out, "TUint16", "KWallTexture", texture, 16)
+        out.write("#endif\n")
+    print(f"Exported {sum(walkable)} walkable cells from 128x128 Crypt3 grid")
+    print(f"Exported {len(texture)} RGB565 texels from Crypt3 texture atlas")
+    print("Starting position is fixed in the native viewer; movement collision uses field0 == 0.")
+
+if __name__ == "__main__":
+    main()

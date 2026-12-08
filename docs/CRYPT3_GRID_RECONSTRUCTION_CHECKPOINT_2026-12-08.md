@@ -58,3 +58,17 @@ A separate native S60 application has been added under `source_bundle/host/step1
 
 Build workflow:
 https://github.com/Shakalx3/Shadowkey/actions/workflows/step166-crypt3-first-person.yml
+
+
+## Step166 build result — 2026-12-08
+
+The native ARMv5 build and S60 FP1 SIS packaging both completed successfully.
+
+- GitHub Actions run: https://github.com/Shakalx3/Shadowkey/actions/runs/48047836919
+- E32 image: 68,312 bytes; UID3 validation passed (`0xE000BEF2`).
+- SIS: 33,188 bytes; recognized by the host `file` utility as a Symbian OS 9.x installation file.
+- SHA-256: `932621da8a5f93f56559dbb01603c3a04b087c9ccaf9527f08b8b0a81c895785`
+- Release: https://github.com/Shakalx3/Shadowkey/releases/tag/shadowkey-step166-sis-48047836919
+- Direct SIS: https://github.com/Shakalx3/Shadowkey/releases/download/shadowkey-step166-sis-48047836919/ShadowkeyCrypt3Explorer-48047836919.sis
+
+The SIS was downloaded from the workflow artifact and its SHA-256 and file type were independently checked against the build log. It has not yet been installed or tested on the physical Nokia N95; frame rate, key handling and collision behavior still require device testing.

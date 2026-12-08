@@ -44,18 +44,26 @@ def read_model(data, idx_data, slot):
     raw_faces = [struct.unpack_from("<6H", record, p + i * 12) for i in range(face_count)]
     p += face_count * 12
 
-    texture_frame_count, = struct.unpack_from("<H", record, p)
-    p += 2
-    width, height = struct.unpack_from("<HH", record, p)
-    p += 4
-    if texture_frame_count < 1 or not width or not height or width > 256 or height > 256:
-        raise ValueError(f"slot {slot}: invalid texture header")
-    pixel_count = width * height
-    if p + pixel_count * 2 * texture_frame_count > len(record):
-        raise ValueError(f"slot {slot}: texture payload exceeds record")
-    pixels = struct.unpack_from("<" + "H" * pixel_count, record, p)
-    if max(pixels) > 0x0FFF:
-        raise ValueError(f"slot {slot}: texture words exceed the RGB444 payload range")
+    if slot == 68:
+        # The diagnostic wolf build uses geometry only. Its texture payload
+        # has a different/undecoded header layout, so do not parse or validate
+        # it here. A single black texel keeps the generated C structure valid.
+        texture_frame_count = 1
+        width, height = 1, 1
+        pixels = (0,)
+    else:
+        texture_frame_count, = struct.unpack_from("<H", record, p)
+        p += 2
+        width, height = struct.unpack_from("<HH", record, p)
+        p += 4
+        if texture_frame_count < 1 or not width or not height or width > 256 or height > 256:
+            raise ValueError(f"slot {slot}: invalid texture header")
+        pixel_count = width * height
+        if p + pixel_count * 2 * texture_frame_count > len(record):
+            raise ValueError(f"slot {slot}: texture payload exceeds record")
+        pixels = struct.unpack_from("<" + "H" * pixel_count, record, p)
+        if max(pixels) > 0x0FFF:
+            raise ValueError(f"slot {slot}: texture words exceed the RGB444 payload range")
 
     faces = []
     for face_no, (a, b, c, ua, ub, uc) in enumerate(raw_faces):

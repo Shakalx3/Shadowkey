@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""Export the wolf with the same UV/index reconstruction that rendered the
-bottle, barrel and pine tree correctly.
+"""Export Shadowkey model records using the verified models.huge layout.
 
-The successful path treats the two big-endian UV component arrays as U/V
-tables and the two little-endian index arrays as independent triangle lists.
-Each stream is rendered independently; UVs are attached by corner ordinal.
-Animated coordinate frames are skipped after extracting the first pose.
+Record layout is based on the independent Shadowkey-RE extractor:
+7 little-endian u16 header fields; signed XYZ i16 coordinates; UV pairs as
+little-endian unsigned 8.8 fixed-point values; six u16 indices per face
+(position A/B/C followed by UV A/B/C); then texture-frame count, dimensions,
+and 16-bit RGB444 pixel words. The first texture frame is exported for this viewer.
 """
 import json
 import struct
 import sys
 from pathlib import Path
 
-SLOTS = (68,)  # wolf
+SLOTS = (4, 5, 68)  # bottle, sbarrel, wolf
 
 
 def read_model(data, idx_data, slot):
@@ -26,70 +26,64 @@ def read_model(data, idx_data, slot):
     if end > len(data):
         raise ValueError(f"slot {slot} extends beyond models.huge")
     record = data[offset:end]
-    header = struct.unpack_from("<7H", record, 0)
-    unknown0, geometry_frames, vertex_count, uv_count, triangle_count, coord_count, unknown6 = header
+    unknown0, geometry_frames, vertex_count, uv_count, face_count, coord_count, unknown6 = struct.unpack_from("<7H", record)
     if not vertex_count or coord_count != vertex_count * 3:
-        raise ValueError(f"slot {slot}: invalid coordinate header {header}")
+        raise ValueError(f"slot {slot}: invalid coordinate header")
     if geometry_frames < 1:
         raise ValueError(f"slot {slot}: zero geometry frames")
 
     p = 14
     coords = struct.unpack_from("<" + "h" * coord_count, record, p)
-    # The record stores all animation poses before its UV/index tables.
-    p += coord_count * 2 * geometry_frames
+    p += coord_count * 2
     vertices = [coords[i:i + 3] for i in range(0, coord_count, 3)]
 
-    # Shadowkey stores two separate big-endian UV component tables,
-    # followed by two independent little-endian index streams:
-    # stream A = vertex indices, stream B = UV indices.
-    # Do not reinterpret these as packed UV words or split six-index rows.
-    uv_u = struct.unpack_from(">" + "H" * uv_count, record, p)
-    p += uv_count * 2
-    uv_v = struct.unpack_from(">" + "H" * uv_count, record, p)
-    p += uv_count * 2
+    # UV values are little-endian unsigned 8.8 fixed-point pairs.
+    uvs = struct.unpack_from("<" + "I" * uv_count, record, p)
+    p += uv_count * 4
 
-    vertex_indices = struct.unpack_from("<" + "H" * (triangle_count * 3), record, p)
-    p += triangle_count * 3 * 2
-    uv_indices = struct.unpack_from("<" + "H" * (triangle_count * 3), record, p)
-    p += triangle_count * 3 * 2
+    raw_faces = [struct.unpack_from("<6H", record, p + i * 12) for i in range(face_count)]
+    p += face_count * 12
+
+    texture_frame_count, = struct.unpack_from("<H", record, p)
+    p += 2
+    width, height = struct.unpack_from("<HH", record, p)
+    p += 4
+    if texture_frame_count < 1 or not width or not height or width > 256 or height > 256:
+        raise ValueError(f"slot {slot}: invalid texture header")
+    pixel_count = width * height
+    if p + pixel_count * 2 * texture_frame_count > len(record):
+        raise ValueError(f"slot {slot}: texture payload exceeds record")
+    pixels = struct.unpack_from("<" + "H" * pixel_count, record, p)
+    if max(pixels) > 0x0FFF:
+        raise ValueError(f"slot {slot}: texture words exceed the RGB444 payload range")
 
     faces = []
-    for face_no in range(triangle_count):
+    for face_no, (a, b, c, ua, ub, uc) in enumerate(raw_faces):
+        if max(a, b, c) >= vertex_count:
+            raise ValueError(f"slot {slot}: face {face_no} has invalid vertex index")
+        if max(ua, ub, uc) >= uv_count:
+            raise ValueError(f"slot {slot}: face {face_no} has invalid UV index")
         corners = []
-        for corner_no in range(3):
-            corner = face_no * 3 + corner_no
-            vertex_index = vertex_indices[corner]
-            uv_index = uv_indices[corner]
-            # The source stream stores one-based/extended vertex references;
-            # the original viewer mapped them into the vertex table modulo its size.
-            vertex_index %= vertex_count
-            if uv_index >= uv_count:
-                raise ValueError(
-                    f"slot {slot}: UV index {uv_index} outside {uv_count}"
-                )
-            corners.extend((vertex_index, uv_u[uv_index], uv_v[uv_index]))
+        for vertex_index, uv_index in ((a, ua), (b, ub), (c, uc)):
+            packed_uv = uvs[uv_index]
+            u_raw = packed_uv & 0xFFFF
+            v_raw = (packed_uv >> 16) & 0xFFFF
+            corners.extend((vertex_index, u_raw, v_raw))
         faces.append(corners)
-
-    texture_type, width, height = struct.unpack_from("<3H", record, p)
-    p += 6
-    if not width or not height or width > 256 or height > 256:
-        raise ValueError(f"slot {slot}: invalid texture dimensions {width}x{height}")
-    if p + width * height * 2 > len(record):
-        raise ValueError(f"slot {slot}: first texture frame exceeds record")
-    pixels = struct.unpack_from("<" + "H" * (width * height), record, p)
-    if max(pixels) > 0x0FFF:
-        raise ValueError(f"slot {slot}: texture words are not RGB444")
 
     if not faces:
         raise ValueError(f"slot {slot}: no triangles exported")
     return {
         "slot": slot, "offset": offset, "size": size,
-        "header": list(header), "geometry_frames": geometry_frames,
+        "geometry_frames": geometry_frames, "unknown_header": [unknown0, unknown6],
         "vertices": vertices, "faces": faces,
-        "texture_type": texture_type, "width": width, "height": height,
-        "pixels": pixels, "uv_max": [max(uv_u), max(uv_v)],
-        "transparent_pixels": sum(1 for value in pixels if value == 0x0F0F),
-        "index_mapping": "separate big-endian U/V tables; little-endian stream A selects vertex and stream B selects UV entry"
+        "texture_frame_count": texture_frame_count,
+        "width": width, "height": height, "pixels": pixels,
+        "uv_raw_range": [
+            min(v & 0xFFFF for v in uvs), max(v & 0xFFFF for v in uvs),
+            min((v >> 16) & 0xFFFF for v in uvs), max((v >> 16) & 0xFFFF for v in uvs)
+        ],
+        "transparent_pixels": sum(1 for value in pixels if value == 0xF0F)
     }
 
 
@@ -107,7 +101,7 @@ def main():
     data = (zone / "models.huge").read_bytes()
     idx_data = (zone / "models.idx").read_bytes()
     models = [read_model(data, idx_data, slot) for slot in SLOTS]
-    names = {68: "wolf"}
+    names = {4: "bottle", 5: "sbarrel", 6: "pinetree", 68: "wolf"}
     out = Path("source_bundle/host/step165")
     out.mkdir(parents=True, exist_ok=True)
 
@@ -116,7 +110,7 @@ def main():
         "#define SHADOWKEY_VIEWER_MODEL_DATA_H",
         "struct TModelVertex { TInt x; TInt y; TInt z; };",
         "struct TModelFace { TInt a; TInt u0; TInt v0; TInt b; TInt u1; TInt v1; TInt c; TInt u2; TInt v2; };",
-        "struct TModelData { const TModelVertex* vertices; TInt vertexCount; const TModelFace* faces; TInt faceCount; const TUint16* texture; TInt textureWidth; TInt textureHeight; TInt uvMaxU; TInt uvMaxV; const char* name; };"
+        "struct TModelData { const TModelVertex* vertices; TInt vertexCount; const TModelFace* faces; TInt faceCount; const TUint16* texture; TInt textureWidth; TInt textureHeight; const char* name; };"
     ]
     for model in models:
         name = names[model["slot"]]
@@ -136,7 +130,7 @@ def main():
         h.append(
             f'    {{KVertices_{name}, {len(model["vertices"])}, KFaces_{name}, '
             f'{len(model["faces"])}, KTexture_{name}, {model["width"]}, '
-            f'{model["height"]}, {model["uv_max"][0]}, {model["uv_max"][1]}, "{name}"}},'
+            f'{model["height"]}, "{name}"}},'
         )
     h.extend(["};", "static const TInt KModelCount = sizeof(KModels) / sizeof(KModels[0]);", "#endif"])
     (out / "model_data.h").write_text("\n".join(h) + "\n", encoding="utf-8")
@@ -144,12 +138,13 @@ def main():
     report = [{
         "slot": model["slot"], "name": names[model["slot"]],
         "record_offset": model["offset"], "record_size": model["size"],
-        "header_u16": model["header"], "geometry_frames": model["geometry_frames"],
-        "vertices": len(model["vertices"]), "faces_exported": len(model["faces"]),
+        "geometry_frames": model["geometry_frames"],
+        "vertices": len(model["vertices"]), "faces": len(model["faces"]),
         "texture": [model["width"], model["height"]],
-        "texture_type": model["texture_type"], "uv_max": model["uv_max"],
+        "texture_frames": model["texture_frame_count"],
+        "uv_raw_range_u_v": model["uv_raw_range"],
         "transparent_pixels_first_frame": model["transparent_pixels"],
-        "index_mapping": model["index_mapping"]
+        "format": "faces=(vertexA,vertexB,vertexC,uvA,uvB,uvC); UV little-endian 8.8; texture RGB444 in 16-bit words; 0xF0F transparent key"
     } for model in models]
     (out / "model_manifest.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(json.dumps(report, indent=2))

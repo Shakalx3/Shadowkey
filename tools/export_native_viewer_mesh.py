@@ -12,7 +12,7 @@ import struct
 import sys
 from pathlib import Path
 
-SLOTS = (4, 5, 68)  # bottle, sbarrel, wolf
+SLOTS = (68,)  # wolf only for the current diagnostic viewer
 
 
 def read_model(data, idx_data, slot):

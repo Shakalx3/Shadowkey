@@ -33,19 +33,46 @@ static void RenderLevel(CFbsBitmap& aBitmap, TReal aPosX, TReal aPosY,
     TUint16* pixels = reinterpret_cast<TUint16*>(aBitmap.DataAddress());
     if (!pixels) { aBitmap.UnlockHeap(ETrue); return; }
     TInt horizon = height / 2;
+    // Keep a dark neutral background above/below the horizon until the
+    // original ceiling/floor material assignments are decoded.
     for (TInt y = 0; y < height; ++y)
         {
-        TInt shade = (y < horizon) ? 9 + (horizon - y) * 7 / Max(1, horizon) :
-                                     3 + (y - horizon) * 5 / Max(1, height - horizon);
-        TUint16 color = (y < horizon) ?
-            (TUint16)((shade << 11) | ((shade + 1) << 5) | (shade + 3)) :
-            (TUint16)((shade << 11) | ((shade + 1) << 5) | (shade + 1));
+        TUint16 color = (y < horizon) ? (TUint16)0x18C3 : (TUint16)0x2945;
         TUint16* row = pixels + y * stride;
         for (TInt x = 0; x < width; ++x) row[x] = color;
         }
     const TReal planeScale = 0.6370702608;
     TReal planeX = -aDirY * planeScale;
     TReal planeY = aDirX * planeScale;
+    // Perspective-correct floor/ceiling casting. The Crypt3 atlas crop is
+    // still provisional, but using it here removes the flat purple planes
+    // and gives the room continuous stone-like surfaces while material IDs
+    // and UVs are being reconstructed from ZCP.
+    TReal ray0X = aDirX - planeX, ray0Y = aDirY - planeY;
+    TReal ray1X = aDirX + planeX, ray1Y = aDirY + planeY;
+    for (TInt y = 0; y < height; ++y)
+        {
+        TInt rowOffset = y - horizon;
+        if (rowOffset == 0) continue;
+        TInt absRow = (rowOffset < 0 ? -rowOffset : rowOffset);
+        TReal rowDistance = (0.5 * height) / absRow;
+        TReal stepX = rowDistance * (ray1X - ray0X) / width;
+        TReal stepY = rowDistance * (ray1Y - ray0Y) / width;
+        TReal floorX = aPosX + rowDistance * ray0X;
+        TReal floorY = aPosY + rowDistance * ray0Y;
+        TInt shadeNum = (rowOffset < 0 ? 2 : 3);
+        for (TInt x = 0; x < width; ++x)
+            {
+            TInt cellX = (TInt)floorX;
+            TInt cellY = (TInt)floorY;
+            TInt texX = ((TInt)(KWallTextureWidth * (floorX - cellX))) & (KWallTextureWidth - 1);
+            TInt texY = ((TInt)(KWallTextureHeight * (floorY - cellY))) & (KWallTextureHeight - 1);
+            TUint16 texel = KWallTexture[texY * KWallTextureWidth + texX];
+            pixels[y * stride + x] = Shade565(texel, shadeNum, 4);
+            floorX += stepX;
+            floorY += stepY;
+            }
+        }
     for (TInt x = 0; x < width; ++x)
         {
         TReal cameraX = 2.0 * x / width - 1.0;

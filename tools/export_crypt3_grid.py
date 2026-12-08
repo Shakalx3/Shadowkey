@@ -105,6 +105,41 @@ def main() -> None:
     write_bmp(root / "Crypt3_grid_field1.bmp", width, height,
               [((v - lo) * 255 // span,) * 3 for v in aux])
 
+    entity_samples = []
+    entity_path = root / "Crypt3_entities.json"
+    if entity_path.exists():
+        entities = json.loads(entity_path.read_text(encoding="utf-8"))
+        for e in entities:
+            ix, iy = int(e["x"]), int(e["y"])
+            if 0 <= ix < width and 0 <= iy < height:
+                cell = cells[iy * width + ix]
+                entity_samples.append({
+                    "index": e["index"], "label": e.get("label", ""),
+                    "script": e.get("script", ""), "x": e["x"], "y": e["y"],
+                    "z": e["z"], "cell_fields": list(cell)
+                })
+        overlay = [status_color(v) for v in c0]
+        def mark(x: int, y: int, color: tuple[int,int,int], radius: int) -> None:
+            for yy in range(max(0, y-radius), min(height, y+radius+1)):
+                for xx in range(max(0, x-radius), min(width, x+radius+1)):
+                    overlay[yy * width + xx] = color
+        for e in entity_samples:
+            mark(int(e["x"]), int(e["y"]), (225, 65, 65), 1)
+        for p in path_points:
+            mark(int(p["x"]), int(p["y"]), (255, 220, 40), 1)
+        write_bmp(root / "Crypt3_grid_entities.bmp", width, height, overlay)
+    else:
+        entities = []
+
+    height_scale_tests = {}
+    if entity_samples:
+        for scale in (128, 256, 512, 1024, 2048, 4096):
+            diffs = [s["cell_fields"][1] / scale - s["z"] for s in entity_samples]
+            height_scale_tests[str(scale)] = {
+                "mean_absolute_difference": round(sum(abs(d) for d in diffs) / len(diffs), 4),
+                "rms_difference": round((sum(d*d for d in diffs) / len(diffs)) ** 0.5, 4)
+            }
+
     report = {
         "zone": "Crypt3",
         "grid": {"width": width, "height": height, "header_bytes": 132,
@@ -118,6 +153,8 @@ def main() -> None:
                    "histogram_top_20": collections.Counter(aux).most_common(20)},
         "field2": {"unique_ids": len(set(tile_ids)),
                    "histogram_top_30": collections.Counter(tile_ids).most_common(30)},
+        "entities": {"count": len(entity_samples), "samples": entity_samples,
+                     "field1_to_entity_z_scale_tests": height_scale_tests},
         "umbra_keth_path": {"point_count": len(path_points),
                             "all_points_field0_zero": bool(path_points) and all(p["field0_is_zero"] for p in path_points),
                             "points": path_points},
@@ -133,6 +170,8 @@ def main() -> None:
     print("Field 0 histogram:", report["field0"]["histogram"])
     print("Field 2:", len(set(tile_ids)), "unique tile IDs; max", max(tile_ids))
     print("UmbraKeth path:", len(path_points), "points; all field0==0:", report["umbra_keth_path"]["all_points_field0_zero"])
+    if height_scale_tests:
+        print("Entity/grid vertical scale diagnostics:", height_scale_tests)
     print("Exported field0, field1, tile-ID BMP previews and Crypt3_grid_analysis.json")
 
 if __name__ == "__main__":

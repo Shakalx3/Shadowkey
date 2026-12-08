@@ -70,3 +70,17 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - Direct download:
   https://github.com/Shakalx3/Shadowkey/releases/download/shadowkey-step165-sis-48037835309/Shadowkey3DViewer-48037835309.sis
 - This confirms successful CI build and publication only. Textured rendering still requires validation on the physical Nokia N95.
+
+
+## 2026-12-08 — Fix missing wolf rotation
+
+- User confirmed that the texture appears correct, but the model does not rotate.
+- Root cause found in the Step 166 renderer: yaw values and per-frame step constants existed,
+  but the textured draw routine used hard-coded yaw values and the timer never advanced them.
+- Updated `source_bundle/host/step165/main.cpp` so the renderer accepts the current yaw,
+  advances it on each 150 ms timer tick, and applies a lightweight periodic normalization
+  to limit floating-point drift.
+- Source commit: `99deefbab7b2937b351fd25b35cb1bc4f217ab40`.
+- ARMv5 SIS build: triggered by this commit; result and release asset pending verification.
+- Nokia N95 rotation test: pending.
+- Next: verify the GitHub Actions run, publish/verify the versioned SIS, then ask for device test.

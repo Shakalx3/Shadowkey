@@ -9,5 +9,7 @@ target_link_libraries(ShadowkeyCrypt3Explorer PRIVATE
     Symbian::WindowServer
     Symbian::Gdi
     Symbian::BitmapGdi
-    Symbian::FontStore)
+    Symbian::FontStore
+    Symbian::EGL
+    Symbian::GLES1)
 symbian_publish_executable(ShadowkeyCrypt3Explorer UID3 0xE000BEF2)

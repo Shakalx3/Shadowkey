@@ -8,6 +8,9 @@ target_compile_features(ShadowkeyGoblinGLES PRIVATE cxx_std_20)
 target_compile_options(ShadowkeyGoblinGLES PRIVATE -fno-exceptions -fno-rtti -fno-builtin)
 target_link_libraries(ShadowkeyGoblinGLES PRIVATE
     Symbian::WindowServer
+    Symbian::Gdi
+    Symbian::BitmapGdi
+    Symbian::FontStore
     Symbian::EGL
     Symbian::GLES1)
 symbian_publish_executable(ShadowkeyGoblinGLES UID3 0xE000BEF3)

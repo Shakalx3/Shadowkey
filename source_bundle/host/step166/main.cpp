@@ -136,7 +136,7 @@ static TInt RunViewer()
                     TBool keyLeft = EFalse, keyRight = EFalse, keyForward = EFalse, keyBackward = EFalse;
                     // Some S60 key paths omit EEventKeyUp. Expire a held key if
                     // its repeat stream also stops, preventing runaway movement.
-                    const TInt keyTimeoutTicks = 21; // 21 x 33.3 ms ~= 700 ms
+                    const TInt keyTimeoutTicks = 6; // 6 x 33.3 ms ~= 200 ms
                     TInt leftAge = keyTimeoutTicks, rightAge = keyTimeoutTicks;
                     TInt forwardAge = keyTimeoutTicks, backwardAge = keyTimeoutTicks;
                     TBool running = ETrue;
@@ -176,8 +176,6 @@ static TInt RunViewer()
                                         {
                                         TInt key = event.Key()->iCode;
                                         TBool pressed = (eventType != EEventKeyUp);
-                                        TTime now;
-                                        now.UniversalTime();
                                         if (key == EKeyEscape || key == EKeyBackspace) { if (pressed) running = EFalse; }
                                         else if (key == EKeyLeftArrow) { keyLeft = pressed; leftAge = 0; }
                                         else if (key == EKeyRightArrow) { keyRight = pressed; rightAge = 0; }

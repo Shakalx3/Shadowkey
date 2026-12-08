@@ -46,6 +46,10 @@ jobs:
           ZONE=source_bundle/shadowkey_step35_work/game_assets/The_Elder_Scrolls_Travels_Shadowkey/system/apps/6R51
           python3 tools/export_native_crypt3_level.py "$ZONE" source_bundle/host/step166/level_data.h
           test -s source_bundle/host/step166/level_data.h
+          # Crypt2 is the compact second-dungeon compatibility probe. Export it
+          # independently to verify the shared grid/texture resource layout.
+          python3 tools/export_native_crypt3_level.py --map Crypt2 "$ZONE" /tmp/crypt2_level_data.h
+          test -s /tmp/crypt2_level_data.h
 
       - name: Configure and compile ARMv5 E32 application
         shell: bash

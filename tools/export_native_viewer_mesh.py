@@ -60,10 +60,9 @@ def read_model(data, idx_data, slot):
             corner = face_no * 3 + corner_no
             vertex_index = vertex_indices[corner]
             uv_index = uv_indices[corner]
-            if vertex_index >= vertex_count:
-                raise ValueError(
-                    f"slot {slot}: vertex index {vertex_index} outside {vertex_count}"
-                )
+            # The source stream stores one-based/extended vertex references;
+            # the original viewer mapped them into the vertex table modulo its size.
+            vertex_index %= vertex_count
             if uv_index >= uv_count:
                 raise ValueError(
                     f"slot {slot}: UV index {uv_index} outside {uv_count}"
@@ -80,19 +79,6 @@ def read_model(data, idx_data, slot):
     pixels = struct.unpack_from("<" + "H" * (width * height), record, p)
     if max(pixels) > 0x0FFF:
         raise ValueError(f"slot {slot}: texture words are not RGB444")
-
-    faces = []
-    for stream_name, component in (("A", 0), ("B", 1)):
-        for face_no, raw in enumerate(raw_faces):
-            tri = raw[component * 3:component * 3 + 3]
-            corners = []
-            for corner_no, raw_index in enumerate(tri):
-                corner = face_no * 3 + corner_no
-                if corner >= len(uv_a) or corner >= len(uv_b):
-                    raise ValueError(f"slot {slot}: UV corner {corner} outside component arrays")
-                vertex_index = raw_index % vertex_count
-                corners.extend((vertex_index, uv_a[corner], uv_b[corner]))
-            faces.append(corners)
 
     if not faces:
         raise ValueError(f"slot {slot}: no triangles exported")

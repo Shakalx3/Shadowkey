@@ -310,7 +310,6 @@ static TInt RunViewer()
             group.Close();
             }
         }
-        gc.Close();
         }
     }
     RFbsSession::Disconnect();

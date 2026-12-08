@@ -199,10 +199,16 @@ static TInt RunViewer()
     RWsSession session;
     TInt error=session.Connect();
     if(error!=KErrNone){delete cleanup;return error;}
+    error=RFbsSession::Connect();
+    if(error!=KErrNone){session.Close();delete cleanup;return error;}
     {
     CWsScreenDevice screen(session);
     error=screen.Construct();
     if(error==KErrNone)
+        {
+        CWindowGc gc(&screen);
+        error=gc.Construct();
+        if(error==KErrNone)
         {
         TSize size=screen.SizeInPixels();
         RWindowGroup group(session);
@@ -214,14 +220,23 @@ static TInt RunViewer()
             if(error==KErrNone)
                 {
                 group.SetOrdinalPosition(0);
-                group.EnableReceiptOfFocus(ETrue);
                 window.SetExtent(TPoint(0,0),size);
                 // Show a visible red Window Server screen before touching EGL.
                 // If the phone remains completely blank, failure is before this point.
                 window.SetBackgroundColor(TRgb(180,0,0));
                 window.SetVisible(ETrue);
                 window.Activate();
-                window.Invalidate();
+                gc.Activate(window);
+                gc.SetBrushStyle(CGraphicsContext::ESolidBrush);
+                gc.SetBrushColor(TRgb(180,0,0));
+                gc.Clear(TRect(TPoint(0,0),size));
+                gc.SetBrushStyle(CGraphicsContext::ENullBrush);
+                gc.SetPenColor(TRgb(255,255,255));
+                gc.UseFont(NULL);
+                gc.DrawText(_L("SHADOWKEY GLES START"),TPoint(8,24));
+                gc.Deactivate();
+                window.BeginRedraw();
+                window.EndRedraw();
                 session.Flush();
                 TGoblinGLES gpu;
                 error=gpu.Create(window,size.iWidth,size.iHeight);
@@ -296,7 +311,10 @@ static TInt RunViewer()
             group.Close();
             }
         }
+        gc.Close();
+        }
     }
+    RFbsSession::Disconnect();
     session.Close();
     delete cleanup;
     return error;

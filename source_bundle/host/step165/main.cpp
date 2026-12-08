@@ -163,15 +163,6 @@ static void DrawWireframeModel(CFbsBitmap& aBitmap, const TModelData& aModel,
     if (!projected) return;
     ProjectModel(aModel, projected, cx, cy, cz, scale, aWidth, aHeight, aSinYaw, aCosYaw);
 
-    TInt positive=0, negative=0;
-    for (TInt i=0; i<aModel.faceCount; ++i)
-        {
-        TInt facing = ProjectedFaceFacing(aModel.faces[i], projected, aModel.vertexCount);
-        if (facing > 0) ++positive;
-        else if (facing < 0) ++negative;
-        }
-    TInt frontSign = (positive >= negative) ? 1 : -1;
-
     aBitmap.LockHeap(ETrue);
     TUint16* pixels = reinterpret_cast<TUint16*>(aBitmap.DataAddress());
     if (!pixels)
@@ -185,32 +176,25 @@ static void DrawWireframeModel(CFbsBitmap& aBitmap, const TModelData& aModel,
         for (TInt x=0; x<aWidth; ++x)
             pixels[y*stride+x] = 0x0000;
 
-    // Silhouette diagnostic: keep the original first-wolf vertices and
-    // triangles, cull the back-facing half, and draw only edges separating
-    // a front-facing triangle from a back-facing triangle or mesh boundary.
-    // This removes internal triangulation lines without changing topology.
+    // Diagnostic pass: draw the exact exported triangle edges without
+    // back-face classification or silhouette extraction. This deliberately
+    // preserves the source vertex/index topology so the wolf's actual shape
+    // can be checked independently of winding and adjacency assumptions.
     for (TInt i=0; i<aModel.faceCount; ++i)
         {
         const TModelFace& f = aModel.faces[i];
-        if (ProjectedFaceFacing(f, projected, aModel.vertexCount) != frontSign) continue;
-        TInt ev0[3] = {f.a, f.b, f.c};
-        TInt ev1[3] = {f.b, f.c, f.a};
-        for (TInt e=0; e<3; ++e)
-            {
-            TInt neighborFront = 0;
-            for (TInt j=0; j<aModel.faceCount; ++j)
-                {
-                if (j == i) continue;
-                const TModelFace& other = aModel.faces[j];
-                if (!FacesShareEdge(f, other, ev0[e], ev1[e])) continue;
-                if (ProjectedFaceFacing(other, projected, aModel.vertexCount) == frontSign)
-                    ++neighborFront;
-                }
-            if (neighborFront == 0)
-                DrawWireLine(pixels, stride, aWidth, aHeight,
-                    projected[ev0[e]].iPoint.iX, projected[ev0[e]].iPoint.iY,
-                    projected[ev1[e]].iPoint.iX, projected[ev1[e]].iPoint.iY);
-            }
+        if (f.a < 0 || f.b < 0 || f.c < 0 ||
+            f.a >= aModel.vertexCount || f.b >= aModel.vertexCount ||
+            f.c >= aModel.vertexCount) continue;
+        DrawWireLine(pixels, stride, aWidth, aHeight,
+                     projected[f.a].iPoint.iX, projected[f.a].iPoint.iY,
+                     projected[f.b].iPoint.iX, projected[f.b].iPoint.iY);
+        DrawWireLine(pixels, stride, aWidth, aHeight,
+                     projected[f.b].iPoint.iX, projected[f.b].iPoint.iY,
+                     projected[f.c].iPoint.iX, projected[f.c].iPoint.iY);
+        DrawWireLine(pixels, stride, aWidth, aHeight,
+                     projected[f.c].iPoint.iX, projected[f.c].iPoint.iY,
+                     projected[f.a].iPoint.iX, projected[f.a].iPoint.iY);
         }
     aBitmap.UnlockHeap(ETrue);
     User::Free(projected);

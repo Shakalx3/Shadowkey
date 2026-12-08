@@ -1,5 +1,6 @@
 #include <e32base.h>
 #include <fbs.h>
+#include <gdi.h>
 #include <w32std.h>
 #include <EGL/egl.h>
 #include <GLES/gl.h>
@@ -41,10 +42,8 @@ public:
         if (iDisplay == EGL_NO_DISPLAY) return KErrNotSupported;
         EGLint major=0, minor=0;
         if (!eglInitialize(iDisplay, &major, &minor)) return KErrNotSupported;
-        if (!eglBindAPI(EGL_OPENGL_ES_API)) return KErrNotSupported;
         const EGLint attrs[] = {
             EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
-            EGL_RENDERABLE_TYPE, EGL_OPENGL_ES_BIT,
             EGL_BUFFER_SIZE, 16, EGL_DEPTH_SIZE, 16,
             EGL_NONE
         };
@@ -55,7 +54,8 @@ public:
         iSurface = eglCreateWindowSurface(iDisplay, config,
             reinterpret_cast<EGLNativeWindowType>(&aWindow), 0);
         if (iSurface == EGL_NO_SURFACE) return KErrNotSupported;
-        iContext = eglCreateContext(iDisplay, config, EGL_NO_CONTEXT, 0);
+        const EGLint contextAttrs[] = { EGL_NONE };
+        iContext = eglCreateContext(iDisplay, config, EGL_NO_CONTEXT, contextAttrs);
         if (iContext == EGL_NO_CONTEXT) return KErrNotSupported;
         if (!eglMakeCurrent(iDisplay, iSurface, iSurface, iContext))
             return KErrNotSupported;
@@ -178,6 +178,7 @@ static TInt RunViewer()
             }
         }
     }
+    RFbsSession::Disconnect();
     session.Close();
     delete cleanup;
     return error;

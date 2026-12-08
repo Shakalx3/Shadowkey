@@ -72,3 +72,19 @@ The native ARMv5 build and S60 FP1 SIS packaging both completed successfully.
 - Direct SIS: https://github.com/Shakalx3/Shadowkey/releases/download/shadowkey-step166-sis-48047836919/ShadowkeyCrypt3Explorer-48047836919.sis
 
 The SIS was downloaded from the workflow artifact and its SHA-256 and file type were independently checked against the build log. It has not yet been installed or tested on the physical Nokia N95; frame rate, key handling and collision behavior still require device testing.
+
+
+## Second dungeon candidate and shared-exporter probe — 2026-12-08
+
+A first resource-size comparison identified **Crypt2** as the next practical compatibility test:
+
+| Zone | .zmp stored bytes | .zcp stored bytes | .pth bytes | Route points |
+|---|---:|---:|---:|---:|
+| Crypt2 | 23,324 | 1,710 | 318 | 31 |
+| Crypt1 | 34,019 | 4,730 | 326 | 32 |
+| broken1 | 25,469 | 1,915 | 2 | none |
+| broken2 | 18,671 | 959 | 2 | none |
+
+All inspected .zmp files declare the same 98,436-byte decoded payload, corresponding to the same 128x128 grid layout. The smaller stored .zcp in Crypt2 makes it a promising compact test, but compressed file size is not a direct measure of dungeon footprint or playtime. Crypt2 has a non-empty 31-point .pth, making it easier to validate navigation than broken1/broken2, whose .pth files are empty.
+
+The native exporter has now been generalized to accept a zone basename (`--map Crypt2`) rather than hard-coding Crypt3. The Step166 workflow continues building the Crypt3 phone test, and additionally exports Crypt2 into a temporary header as a compatibility check. This validates the shared grid/atlas assumptions without yet switching the on-device starting map. The actual Crypt2 walkability, spawn point, orientation, and texture atlas appearance still need inspection before making it the next playable test.

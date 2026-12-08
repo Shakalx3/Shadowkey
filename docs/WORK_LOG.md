@@ -1,0 +1,61 @@
+# Shadowkey — Work Log
+
+This file is the durable activity log for work performed on the Shadowkey repository.
+Update it in the same repository after every meaningful investigation, source change,
+build, release, or device test. Record facts and outcomes; distinguish completed work
+from pending work and hypotheses.
+
+## Working rules
+
+- Before changing code, inspect the current repository state and the latest relevant log entry.
+- Record the goal, files changed, reason for the change, and resulting commit SHA.
+- Record GitHub Actions run IDs/URLs and the actual job conclusion; never call a queued or
+  running build successful.
+- Record release tag, asset filename, and direct download URL only after verifying the
+  published release asset.
+- Record device-test results separately from build results. A successful compile is not
+  proof that the application works on a Nokia N95.
+- Preserve known-good revisions and explicitly record any rollback or restoration.
+- At the end of each work session, append current status, unresolved issues, and the next
+  concrete action.
+
+## 2026-12-08 — Restore coherent wolf mesh and begin texture rendering
+
+### Known-good geometry restoration
+
+- Restored `tools/export_native_viewer_mesh.py` from the earlier revision that produced
+  coherent wolf geometry.
+- Change commit: `ca2994e2e8c818fc196181df2448968c99ef2940`.
+- Native ARMv5 SIS workflow:
+  [run 48009514525](https://github.com/Shakalx3/Shadowkey/actions/runs/48009514525)
+  completed successfully.
+- User confirmed on the physical Nokia N95 that the wolf geometry is now correct.
+- This is the current known-good geometry baseline. Do not replace its decoder casually.
+
+### Textured renderer attempt (Step 166 work in progress)
+
+- Modified `source_bundle/host/step165/main.cpp` to replace the wireframe draw path with
+  a filled, depth-buffered triangle rasterizer.
+- The implementation uses per-corner face UV coordinates, perspective-correct UV
+  interpolation, RGB444-to-RGB565 conversion, and a transparent-colour check.
+- Source commit: `1e12a86a88fb989da5506fc807bf6f69c57aa528`.
+- GitHub Actions ARMv5 SIS workflow:
+  [run 48037835309](https://github.com/Shakalx3/Shadowkey/actions/runs/48037835309).
+- Last observed status: workflow was still in progress; toolchain download and mesh/texture
+  export steps had completed, while ARMv5 configure/compile was still running.
+- Build result: **not yet verified**.
+- SIS publication: **not yet verified**.
+- Nokia N95 texture result: **not yet tested**.
+
+### Current project objective
+
+Move from a single diagnostic wolf viewer to a loadable 3D scene in which the user can
+walk around. The immediate prerequisite is to validate textured rendering on the N95.
+After that, proceed incrementally with scene loading, camera controls, and player movement.
+
+### Next actions
+
+1. Recheck workflow 48037835309 and inspect compile output if it fails.
+2. If successful, verify the release asset and record its exact download URL here.
+3. Have the user test the SIS on the Nokia N95; record the observed texture and geometry result.
+4. Only after texture validation, begin the next controlled feature step.

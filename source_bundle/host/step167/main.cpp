@@ -297,7 +297,6 @@ static TInt RunViewer()
             }
         }
     }
-    RFbsSession::Disconnect();
     session.Close();
     delete cleanup;
     return error;

@@ -1,4 +1,4 @@
-name: Shadowkey native 3D viewer — ARMv5 SIS
+name: Shadowkey native 3D viewer — Goblin NPC ARMv5 SIS
 
 on:
   push:
@@ -39,7 +39,7 @@ jobs:
           echo "TOOLCHAIN_FILE=$(realpath "$toolchain_file")" >> "$GITHUB_ENV"
           echo "MODERN_ROOT=$(dirname "$(dirname "$(realpath "$toolchain_file")")")" >> "$GITHUB_ENV"
 
-      - name: Export three Shadowkey meshes and textures
+      - name: Export selected Shadowkey NPC mesh and texture
         shell: bash
         run: |
           set -euo pipefail
@@ -89,7 +89,7 @@ jobs:
           gh release create "$tag" stage/Shadowkey3DViewer.exe \
             --repo "$GITHUB_REPOSITORY" \
             --title "Shadowkey Step165 native 3D viewer E32" \
-            --notes "Native S60 3rd Edition FP1 viewer prototype. Mesh records use the corrected Shadowkey face/UV layout."
+            --notes "Native S60 3rd Edition FP1 goblin NPC viewer. Uses the corrected Shadowkey face/UV layout and textured rasterizer."
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
   package-sis:

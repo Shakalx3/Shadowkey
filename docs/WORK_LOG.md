@@ -115,3 +115,17 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - The goblin record has not yet been validated by the exporter/CI; build and SIS publication are pending.
 - Physical N95 test is pending. This test will establish whether the same extraction/rendering path works on a second, independently selected NPC asset.
 - Next: verify the final workflow run, inspect its model manifest and build result, verify the versioned SIS release, then request the on-device visual check.
+
+
+## 2026-12-08 — Goblin NPC viewer build and release published
+
+- Workflow run `48040002786` completed successfully; both `build-e32` and `package-sis` jobs succeeded.
+- NPC model export step completed successfully for selected slot 61 (`goblin.bin`).
+- ARMv5 E32 compilation, S60 FP1 SIS creation, release publication, and workflow artifact publication all completed successfully.
+- Verified release: https://github.com/Shakalx3/Shadowkey/releases/tag/shadowkey-step165-sis-48040002786
+- Verified installer: `Shadowkey3DViewer-48040002786.sis`, 36,224 bytes.
+- Direct download:
+  https://github.com/Shakalx3/Shadowkey/releases/download/shadowkey-step165-sis-48040002786/Shadowkey3DViewer-48040002786.sis
+- SHA-256: `06865421270fe007c4e21a22292cb26be8c222df6bbf7e6c764ba36839f761ec`.
+- Export and build success do not establish that the model looks correct on the physical N95. Visual/texture correctness remains pending user device test.
+- Next: install and inspect the goblin on the N95; if correct, investigate NPC skeletal/vertex animation resources and playback format.

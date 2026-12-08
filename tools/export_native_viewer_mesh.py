@@ -34,48 +34,27 @@ def read_model(data, idx_data, slot):
         raise ValueError(f"slot {slot}: zero geometry frames")
 
     p = 14
+    # Preserve the original wolf geometry decoder from the first working
+    # wolf build: interleaved XYZ vertices and one (A,B,C,UA,UB,UC)
+    # record per triangle. Do not split position indices into two streams,
+    # duplicate triangles, or apply modulo remapping.
     coords = struct.unpack_from("<" + "h" * coord_count, record, p)
-    # The record stores all animation poses before its UV/index tables.
     p += coord_count * 2 * geometry_frames
-    # Coordinates are stored as three consecutive component planes (all X,
-    # then all Y, then all Z), not as interleaved XYZ triplets. The index
-    # stream references a vertex by its offset within those planes.
-    vertices = [
-        (coords[i], coords[i + vertex_count], coords[i + 2 * vertex_count])
-        for i in range(vertex_count)
+    vertices = [coords[i:i + 3] for i in range(0, coord_count, 3)]
+
+    # Keep the proven component-table texture decoding, but attach UV values
+    # by triangle-corner order. Position topology remains exactly as in the
+    # first wolf build.
+    uv_a = struct.unpack_from(">" + "H" * (uv_count * 2), record, p)
+    p += uv_count * 4
+    uv_b = struct.unpack_from(">" + "H" * (uv_count * 2), record, p)
+    p += uv_count * 4
+
+    raw_faces = [
+        struct.unpack_from("<6H", record, p + face_no * 12)
+        for face_no in range(triangle_count)
     ]
-
-    # Shadowkey stores two separate big-endian UV component tables,
-    # followed by two independent little-endian index streams:
-    # stream A = vertex indices, stream B = UV indices.
-    # Do not reinterpret these as packed UV words or split six-index rows.
-    uv_u = struct.unpack_from(">" + "H" * uv_count, record, p)
-    p += uv_count * 2
-    uv_v = struct.unpack_from(">" + "H" * uv_count, record, p)
-    p += uv_count * 2
-
-    vertex_indices = struct.unpack_from("<" + "H" * (triangle_count * 3), record, p)
-    p += triangle_count * 3 * 2
-    uv_indices = struct.unpack_from("<" + "H" * (triangle_count * 3), record, p)
-    p += triangle_count * 3 * 2
-
-    faces = []
-    for face_no in range(triangle_count):
-        corners = []
-        for corner_no in range(3):
-            corner = face_no * 3 + corner_no
-            # Position references are component-stream offsets: the X/Y/Z
-            # planes are concatenated, so reduce the raw reference modulo the
-            # actual vertex count to recover the vertex number.
-            raw_vertex_index = vertex_indices[corner]
-            vertex_index = raw_vertex_index % vertex_count
-            uv_index = uv_indices[corner]
-            if uv_index >= uv_count:
-                raise ValueError(
-                    f"slot {slot}: UV index {uv_index} outside {uv_count}"
-                )
-            corners.extend((vertex_index, uv_u[uv_index], uv_v[uv_index]))
-        faces.append(corners)
+    p += triangle_count * 12
 
     texture_type, width, height = struct.unpack_from("<3H", record, p)
     p += 6
@@ -86,6 +65,21 @@ def read_model(data, idx_data, slot):
     pixels = struct.unpack_from("<" + "H" * (width * height), record, p)
     if max(pixels) > 0x0FFF:
         raise ValueError(f"slot {slot}: texture words are not RGB444")
+
+    faces = []
+    for face_no, (a, b, c, _ua, _ub, _uc) in enumerate(raw_faces):
+        if max(a, b, c) >= vertex_count:
+            raise ValueError(
+                f"slot {slot}: face {face_no} has invalid vertex index "
+                f"({a}, {b}, {c}) for {vertex_count} vertices"
+            )
+        corners = []
+        for corner_no, vertex_index in enumerate((a, b, c)):
+            corner = face_no * 3 + corner_no
+            if corner >= len(uv_a) or corner >= len(uv_b):
+                raise ValueError(f"slot {slot}: UV corner {corner} outside component arrays")
+            corners.extend((vertex_index, uv_a[corner], uv_b[corner]))
+        faces.append(corners)
 
     if not faces:
         raise ValueError(f"slot {slot}: no triangles exported")

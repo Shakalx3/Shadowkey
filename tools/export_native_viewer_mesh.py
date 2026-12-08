@@ -12,7 +12,7 @@ import struct
 import sys
 from pathlib import Path
 
-SLOTS = (68,)  # wolf only for the current diagnostic viewer
+SLOTS = (68,)  # wolf only
 
 
 def read_model(data, idx_data, slot):
@@ -33,49 +33,44 @@ def read_model(data, idx_data, slot):
         raise ValueError(f"slot {slot}: zero geometry frames")
 
     p = 14
-    # Wolf coordinates are stored in three component planes, not as
-    # interleaved XYZ triplets: X[vertex_count], Y[vertex_count],
-    # Z[vertex_count]. The record contains multiple animation poses; use
-    # pose zero and skip the remaining pose payload before reading UVs.
+    # Animated meshes store one XYZ coordinate block per geometry frame.
+    # Export the first pose, but skip every frame before the UV and face tables.
     coords = struct.unpack_from("<" + "h" * coord_count, record, p)
     p += coord_count * 2 * geometry_frames
-    vertices = [
-        (coords[i], coords[i + vertex_count], coords[i + 2 * vertex_count])
-        for i in range(vertex_count)
-    ]
+    vertices = [coords[i:i + 3] for i in range(0, coord_count, 3)]
 
-    uv_u = struct.unpack_from(">" + "H" * uv_count, record, p)
-    p += uv_count * 2
-    uv_v = struct.unpack_from(">" + "H" * uv_count, record, p)
-    p += uv_count * 2
+    # UV values are little-endian unsigned 8.8 fixed-point pairs.
+    uvs = struct.unpack_from("<" + "I" * uv_count, record, p)
+    p += uv_count * 4
 
-    index_count = face_count * 3
-    vertex_indices = struct.unpack_from("<" + "H" * index_count, record, p)
-    p += index_count * 2
-    uv_indices = struct.unpack_from("<" + "H" * index_count, record, p)
-    p += index_count * 2
+    raw_faces = [struct.unpack_from("<6H", record, p + i * 12) for i in range(face_count)]
+    p += face_count * 12
 
-    # Wireframe build: texture data is intentionally not decoded or used.
-    texture_frame_count = 1
-    width, height = 1, 1
-    pixels = (0,)
+    texture_frame_count, = struct.unpack_from("<H", record, p)
+    p += 2
+    width, height = struct.unpack_from("<HH", record, p)
+    p += 4
+    if texture_frame_count < 1 or not width or not height or width > 256 or height > 256:
+        raise ValueError(f"slot {slot}: invalid texture header")
+    pixel_count = width * height
+    if p + pixel_count * 2 * texture_frame_count > len(record):
+        raise ValueError(f"slot {slot}: texture payload exceeds record")
+    pixels = struct.unpack_from("<" + "H" * pixel_count, record, p)
+    if max(pixels) > 0x0FFF:
+        raise ValueError(f"slot {slot}: texture words exceed the RGB444 payload range")
 
     faces = []
-    for face_no in range(face_count):
+    for face_no, (a, b, c, ua, ub, uc) in enumerate(raw_faces):
+        if max(a, b, c) >= vertex_count:
+            raise ValueError(f"slot {slot}: face {face_no} has invalid vertex index")
+        if max(ua, ub, uc) >= uv_count:
+            raise ValueError(f"slot {slot}: face {face_no} has invalid UV index")
         corners = []
-        for corner_no in range(3):
-            corner = face_no * 3 + corner_no
-            raw_vertex_index = vertex_indices[corner]
-            # Position references are stored in three component domains.
-            # Fold the component-plane reference back to the shared vertex
-            # number, while retaining the original triangle-corner order.
-            vertex_index = raw_vertex_index % vertex_count
-            uv_index = uv_indices[corner]
-            if uv_index >= uv_count:
-                raise ValueError(
-                    f"slot {slot}: face {face_no} UV index {uv_index} outside {uv_count}"
-                )
-            corners.extend((vertex_index, uv_u[uv_index], uv_v[uv_index]))
+        for vertex_index, uv_index in ((a, ua), (b, ub), (c, uc)):
+            packed_uv = uvs[uv_index]
+            u_raw = packed_uv & 0xFFFF
+            v_raw = (packed_uv >> 16) & 0xFFFF
+            corners.extend((vertex_index, u_raw, v_raw))
         faces.append(corners)
 
     if not faces:
@@ -87,7 +82,8 @@ def read_model(data, idx_data, slot):
         "texture_frame_count": texture_frame_count,
         "width": width, "height": height, "pixels": pixels,
         "uv_raw_range": [
-            min(uv_u), max(uv_u), min(uv_v), max(uv_v)
+            min(v & 0xFFFF for v in uvs), max(v & 0xFFFF for v in uvs),
+            min((v >> 16) & 0xFFFF for v in uvs), max((v >> 16) & 0xFFFF for v in uvs)
         ],
         "transparent_pixels": sum(1 for value in pixels if value == 0xF0F)
     }
@@ -107,7 +103,7 @@ def main():
     data = (zone / "models.huge").read_bytes()
     idx_data = (zone / "models.idx").read_bytes()
     models = [read_model(data, idx_data, slot) for slot in SLOTS]
-    names = {4: "bottle", 5: "sbarrel", 6: "pinetree", 68: "wolf"}
+    names = {68: "wolf"}
     out = Path("source_bundle/host/step165")
     out.mkdir(parents=True, exist_ok=True)
 
@@ -150,7 +146,7 @@ def main():
         "texture_frames": model["texture_frame_count"],
         "uv_raw_range_u_v": model["uv_raw_range"],
         "transparent_pixels_first_frame": model["transparent_pixels"],
-        "format": "wolf: planar X/Y/Z coordinate blocks pose 0; separate big-endian U/V tables; independent little-endian vertex/UV streams; component-domain vertex indices reduced by vertex_count; texture disabled"
+        "format": "faces=(vertexA,vertexB,vertexC,uvA,uvB,uvC); UV little-endian 8.8; texture RGB444 in 16-bit words; 0xF0F transparent key"
     } for model in models]
     (out / "model_manifest.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(json.dumps(report, indent=2))

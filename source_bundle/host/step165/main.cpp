@@ -44,16 +44,16 @@ static void CalculateModelBounds(const TModelData& aModel, TReal& aCenterX,
     aScale = 1.8 / span;
     }
 
-static void ProjectModel(const TModelData& aModel, TProjectedPoint* aOut,
+static void ProjectModel(const TModelData& aModel, const TModelVertex* aVertices, TProjectedPoint* aOut,
                          TReal aCX, TReal aCY, TReal aCZ, TReal aScale,
                          TInt aWidth, TInt aHeight, TReal aSinYaw, TReal aCosYaw)
     {
     const TReal focal = (aWidth < aHeight ? aWidth : aHeight) * 1.05;
     for (TInt i = 0; i < aModel.vertexCount; ++i)
         {
-        TReal x = (aModel.vertices[i].x / 256.0 - aCX) * aScale;
-        TReal y = (aModel.vertices[i].y / 256.0 - aCY) * aScale;
-        TReal z = (aModel.vertices[i].z / 256.0 - aCZ) * aScale;
+        TReal x = (aVertices[i].x / 256.0 - aCX) * aScale;
+        TReal y = (aVertices[i].y / 256.0 - aCY) * aScale;
+        TReal z = (aVertices[i].z / 256.0 - aCZ) * aScale;
         // Rotate the model around its vertical axis before applying the camera angle.
         TReal modelX = x * aCosYaw + z * aSinYaw;
         TReal modelZ = -x * aSinYaw + z * aCosYaw;
@@ -194,7 +194,7 @@ static TBool FacesShareEdge(const TModelFace& a, const TModelFace& b,
 
 static void DrawTexturedModel(CFbsBitmap& aBitmap, const TModelData& aModel,
                                TInt aWidth, TInt aHeight,
-                               TReal aSinYaw, TReal aCosYaw)
+                               TReal aSinYaw, TReal aCosYaw, TInt aAnimationFrame)
     {
     if (aModel.vertexCount <= 0 || aModel.vertexCount > 2048 ||
         aModel.faceCount <= 0 || aModel.faceCount > 8192 ||
@@ -213,8 +213,13 @@ static void DrawTexturedModel(CFbsBitmap& aBitmap, const TModelData& aModel,
         return;
         }
 
-    // Rotate the model around its vertical axis; the caller advances yaw each frame.
-    ProjectModel(aModel,projected,cx,cy,cz,scale,aWidth,aHeight,aSinYaw,aCosYaw);
+    // Select one of the source model's embedded geometry poses.
+    TInt poseCount = Max(1, aModel.animationFrameCount);
+    TInt pose = aAnimationFrame % poseCount;
+    if (pose < 0) pose += poseCount;
+    const TModelVertex* poseVertices = aModel.animationFrames + pose*aModel.vertexCount;
+    // Rotate the selected pose around the vertical axis.
+    ProjectModel(aModel,poseVertices,projected,cx,cy,cz,scale,aWidth,aHeight,aSinYaw,aCosYaw);
     aBitmap.LockHeap(ETrue);
     TUint16* pixels=reinterpret_cast<TUint16*>(aBitmap.DataAddress());
     if (!pixels)
@@ -344,6 +349,7 @@ static TInt RunViewer()
                     const TReal stepSin = 0.05233596;
                     const TReal stepCos = 0.9986295;
                     TInt rotationFrames = 0;
+                    TInt animationFrame = 0;
 
                     // This build contains only the goblin NPC mesh; the extraction and texture pipeline are under test.
                     CFbsBitmap frame;
@@ -352,7 +358,7 @@ static TInt RunViewer()
                         {
                         DrawTexturedModel(frame, KModels[0],
                                           size.iWidth, size.iHeight,
-                                          sinYaw, cosYaw);
+                                          sinYaw, cosYaw, animationFrame);
                         window.Invalidate(full);
                         session.Flush();
                         }
@@ -411,9 +417,10 @@ static TInt RunViewer()
                                     sinYaw *= correction;
                                     cosYaw *= correction;
                                     }
+                                animationFrame = (animationFrame + 1) % Max(1, KModels[0].animationFrameCount);
                                 DrawTexturedModel(frame, KModels[0],
                                                   size.iWidth, size.iHeight,
-                                                  sinYaw, cosYaw);
+                                                  sinYaw, cosYaw, animationFrame);
                                 window.Invalidate(full);
                                 session.Flush();
                                 timer.After(timerStatus, 150000);

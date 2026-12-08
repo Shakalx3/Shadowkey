@@ -35,9 +35,14 @@ def read_model(data, idx_data, slot):
     p = 14
     # Animated meshes store one XYZ coordinate block per geometry frame.
     # Export the first pose, but skip every frame before the UV and face tables.
-    coords = struct.unpack_from("<" + "h" * coord_count, record, p)
+    all_coords = struct.unpack_from("<" + "h" * (coord_count * geometry_frames), record, p)
     p += coord_count * 2 * geometry_frames
-    vertices = [coords[i:i + 3] for i in range(0, coord_count, 3)]
+    animation_frames = [
+        [all_coords[frame * coord_count + i:frame * coord_count + i + 3]
+         for i in range(0, coord_count, 3)]
+        for frame in range(geometry_frames)
+    ]
+    vertices = animation_frames[0]
 
     # UV values are little-endian unsigned 8.8 fixed-point pairs.
     uvs = struct.unpack_from("<" + "I" * uv_count, record, p)
@@ -78,7 +83,7 @@ def read_model(data, idx_data, slot):
     return {
         "slot": slot, "offset": offset, "size": size,
         "geometry_frames": geometry_frames, "unknown_header": [unknown0, unknown6],
-        "vertices": vertices, "faces": faces,
+        "vertices": vertices, "animation_frames": animation_frames, "faces": faces,
         "texture_frame_count": texture_frame_count,
         "width": width, "height": height, "pixels": pixels,
         "uv_raw_range": [
@@ -112,7 +117,7 @@ def main():
         "#define SHADOWKEY_VIEWER_MODEL_DATA_H",
         "struct TModelVertex { TInt x; TInt y; TInt z; };",
         "struct TModelFace { TInt a; TInt u0; TInt v0; TInt b; TInt u1; TInt v1; TInt c; TInt u2; TInt v2; };",
-        "struct TModelData { const TModelVertex* vertices; TInt vertexCount; const TModelFace* faces; TInt faceCount; const TUint16* texture; TInt textureWidth; TInt textureHeight; const char* name; };"
+        "struct TModelData { const TModelVertex* vertices; TInt vertexCount; const TModelFace* faces; TInt faceCount; const TUint16* texture; TInt textureWidth; TInt textureHeight; const TModelVertex* animationFrames; TInt animationFrameCount; const char* name; };"
     ]
     for model in models:
         name = names[model["slot"]]
@@ -124,6 +129,11 @@ def main():
         for face in model["faces"]:
             h.append("    {" + ", ".join(map(str, face)) + "},")
         h.append("};")
+        h.append(f"static const TModelVertex KAnimation_{name}[] = {{")
+        for pose in model["animation_frames"]:
+            for x, y, z in pose:
+                h.append(f"    {{{x}, {y}, {z}}},")
+        h.append("};")
         emit_array(h, "TUint16", f"KTexture_{name}", model["pixels"], 12)
 
     h.append("static const TModelData KModels[] = {")
@@ -132,7 +142,7 @@ def main():
         h.append(
             f'    {{KVertices_{name}, {len(model["vertices"])}, KFaces_{name}, '
             f'{len(model["faces"])}, KTexture_{name}, {model["width"]}, '
-            f'{model["height"]}, "{name}"}},'
+            f'{model["height"]}, KAnimation_{name}, {model["geometry_frames"]}, "{name}"}},'
         )
     h.extend(["};", "static const TInt KModelCount = sizeof(KModels) / sizeof(KModels[0]);", "#endif"])
     (out / "model_data.h").write_text("\n".join(h) + "\n", encoding="utf-8")

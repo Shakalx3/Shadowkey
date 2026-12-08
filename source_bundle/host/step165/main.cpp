@@ -5,7 +5,7 @@
 #include <w32std.h>
 #include "model_data.h"
 
-// Single-model wolf viewer with continuous software-rendered rotation.
+// Single-model wolf viewer; this stage validates RGB444 texture mapping.
 
 struct TProjectedPoint
     {
@@ -192,11 +192,12 @@ static TBool FacesShareEdge(const TModelFace& a, const TModelFace& b,
     return (matches >= 2);
     }
 
-static void DrawWireframeModel(CFbsBitmap& aBitmap, const TModelData& aModel,
-                               TInt aWidth, TInt aHeight, TReal aSinYaw, TReal aCosYaw)
+static void DrawTexturedModel(CFbsBitmap& aBitmap, const TModelData& aModel,
+                               TInt aWidth, TInt aHeight)
     {
     if (aModel.vertexCount <= 0 || aModel.vertexCount > 2048 ||
         aModel.faceCount <= 0 || aModel.faceCount > 8192 ||
+        aModel.textureWidth <= 0 || aModel.textureHeight <= 0 ||
         aWidth <= 0 || aHeight <= 0) return;
     TReal cx=0.0, cy=0.0, cz=0.0, scale=1.0;
     CalculateModelBounds(aModel,cx,cy,cz,scale);
@@ -210,7 +211,10 @@ static void DrawWireframeModel(CFbsBitmap& aBitmap, const TModelData& aModel,
         if (depth) User::Free(depth);
         return;
         }
-    ProjectModel(aModel,projected,cx,cy,cz,scale,aWidth,aHeight,aSinYaw,aCosYaw);
+
+    // Fixed camera for the texture-validation stage. Interactive camera and
+    // movement controls are introduced only after the textured mesh is sound.
+    ProjectModel(aModel,projected,cx,cy,cz,scale,aWidth,aHeight,0.3428978,0.9393727);
     aBitmap.LockHeap(ETrue);
     TUint16* pixels=reinterpret_cast<TUint16*>(aBitmap.DataAddress());
     if (!pixels)
@@ -227,28 +231,60 @@ static void DrawWireframeModel(CFbsBitmap& aBitmap, const TModelData& aModel,
             depth[y*stride+x]=0.0;
             }
 
-    // First pass: build a camera-depth buffer from every valid triangle.
-    // This is independent of face winding and hides edges on the far side.
     for (TInt i=0;i<aModel.faceCount;++i)
         {
-        const TModelFace& f=aModel.faces[i];
-        if (f.a<0 || f.b<0 || f.c<0 ||
-            f.a>=aModel.vertexCount || f.b>=aModel.vertexCount ||
-            f.c>=aModel.vertexCount) continue;
-        RasterizeDepthTriangle(depth,aWidth,aHeight,stride,
-                               projected[f.a],projected[f.b],projected[f.c]);
-        }
+        const TModelFace& face=aModel.faces[i];
+        if (face.a<0 || face.b<0 || face.c<0 ||
+            face.a>=aModel.vertexCount || face.b>=aModel.vertexCount ||
+            face.c>=aModel.vertexCount) continue;
 
-    // Second pass: draw mesh edges only where they are not occluded.
-    for (TInt i=0;i<aModel.faceCount;++i)
-        {
-        const TModelFace& f=aModel.faces[i];
-        if (f.a<0 || f.b<0 || f.c<0 ||
-            f.a>=aModel.vertexCount || f.b>=aModel.vertexCount ||
-            f.c>=aModel.vertexCount) continue;
-        DrawDepthLine(pixels,depth,stride,aWidth,aHeight,projected[f.a],projected[f.b]);
-        DrawDepthLine(pixels,depth,stride,aWidth,aHeight,projected[f.b],projected[f.c]);
-        DrawDepthLine(pixels,depth,stride,aWidth,aHeight,projected[f.c],projected[f.a]);
+        const TProjectedPoint& p0=projected[face.a];
+        const TProjectedPoint& p1=projected[face.b];
+        const TProjectedPoint& p2=projected[face.c];
+        TReal x0=p0.iPoint.iX, y0=p0.iPoint.iY;
+        TReal x1=p1.iPoint.iX, y1=p1.iPoint.iY;
+        TReal x2=p2.iPoint.iX, y2=p2.iPoint.iY;
+        TReal area=(x1-x0)*(y2-y0)-(y1-y0)*(x2-x0);
+        if (area > -0.001 && area < 0.001) continue;
+
+        TInt minX=ClampInt(Min((TInt)x0,Min((TInt)x1,(TInt)x2)),0,aWidth-1);
+        TInt maxX=ClampInt(Max((TInt)x0,Max((TInt)x1,(TInt)x2)),0,aWidth-1);
+        TInt minY=ClampInt(Min((TInt)y0,Min((TInt)y1,(TInt)y2)),0,aHeight-1);
+        TInt maxY=ClampInt(Max((TInt)y0,Max((TInt)y1,(TInt)y2)),0,aHeight-1);
+
+        // Each face stores independent UVs for its three corners, so seams
+        // and texture-atlas islands do not require duplicated mesh vertices.
+        TReal u0=face.u0/256.0, v0=face.v0/256.0;
+        TReal u1=face.u1/256.0, v1=face.v1/256.0;
+        TReal u2=face.u2/256.0, v2=face.v2/256.0;
+        TReal u0z=u0*p0.iInvDepth, v0z=v0*p0.iInvDepth;
+        TReal u1z=u1*p1.iInvDepth, v1z=v1*p1.iInvDepth;
+        TReal u2z=u2*p2.iInvDepth, v2z=v2*p2.iInvDepth;
+
+        for (TInt y=minY;y<=maxY;++y)
+            for (TInt x=minX;x<=maxX;++x)
+                {
+                TReal px=x+0.5, py=y+0.5;
+                TReal w0=((x1-px)*(y2-py)-(y1-py)*(x2-px))/area;
+                TReal w1=((x2-px)*(y0-py)-(y2-py)*(x0-px))/area;
+                TReal w2=1.0-w0-w1;
+                if (w0 < -0.001 || w1 < -0.001 || w2 < -0.001) continue;
+                TReal invDepth=w0*p0.iInvDepth+w1*p1.iInvDepth+w2*p2.iInvDepth;
+                TInt index=y*stride+x;
+                if (invDepth <= depth[index]) continue;
+
+                TReal u=(w0*u0z+w1*u1z+w2*u2z)/invDepth;
+                TReal v=(w0*v0z+w1*v1z+w2*v2z)/invDepth;
+                TInt tx=WrapTextureCoordinate((TInt)(u+0.5),aModel.textureWidth);
+                TInt ty=WrapTextureCoordinate((TInt)(v+0.5),aModel.textureHeight);
+                TUint16 texel=aModel.texture[ty*aModel.textureWidth+tx];
+                // 0xF0F is the source format's transparent RGB444 key.
+                // Transparent texels do not write depth, preserving any
+                // geometry visible behind holes in the source texture.
+                if (texel == 0x0F0F) continue;
+                pixels[index]=Convert444To565(texel);
+                depth[index]=invDepth;
+                }
         }
     aBitmap.UnlockHeap(ETrue);
     User::Free(depth);
@@ -309,20 +345,19 @@ static TInt RunViewer()
                     const TReal stepCos = 0.9986295;
                     TInt rotationFrames = 0;
 
-                    // This build contains only the wolf mesh.
+                    // This build contains only the wolf mesh; filled texturing is under test.
                     CFbsBitmap frame;
                     error = frame.Create(size, EColor64K);
                     if (error == KErrNone)
                         {
-                        DrawWireframeModel(frame, KModels[0],
-                                          size.iWidth, size.iHeight,
-                                          sinYaw, cosYaw);
+                        DrawTexturedModel(frame, KModels[0],
+                                          size.iWidth, size.iHeight);
                         window.Invalidate(full);
                         session.Flush();
                         }
 
-                    // Keep servicing Window Server events while the timer
-                    // advances the wolf's rotation and rebuilds its framebuffer.
+                    // Keep servicing Window Server events while the diagnostic timer
+                    // refreshes the textured framebuffer.
                     RTimer timer;
                     error = timer.CreateLocal();
                     if (error == KErrNone)
@@ -364,20 +399,8 @@ static TInt RunViewer()
                                 {
                                 // Incremental rotation avoids expensive trig calls
                                 // on the N95; renormalize periodically to limit drift.
-                                TReal nextSin = sinYaw * stepCos + cosYaw * stepSin;
-                                TReal nextCos = cosYaw * stepCos - sinYaw * stepSin;
-                                sinYaw = nextSin;
-                                cosYaw = nextCos;
-                                if ((++rotationFrames & 63) == 0)
-                                    {
-                                    TReal norm = sinYaw * sinYaw + cosYaw * cosYaw;
-                                    TReal correction = 0.5 * (3.0 - norm);
-                                    sinYaw *= correction;
-                                    cosYaw *= correction;
-                                    }
-                                DrawWireframeModel(frame, KModels[0],
-                                                  size.iWidth, size.iHeight,
-                                                  sinYaw, cosYaw);
+                                DrawTexturedModel(frame, KModels[0],
+                                                  size.iWidth, size.iHeight);
                                 window.Invalidate(full);
                                 session.Flush();
                                 timer.After(timerStatus, 150000);

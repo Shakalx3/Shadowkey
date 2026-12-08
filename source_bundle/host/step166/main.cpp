@@ -189,10 +189,10 @@ static TInt RunViewer()
                                 if (timerStatus != KRequestPending)
                                     {
                                     // Ages are measured in frame ticks; key events/repeats refresh them.
-                                    if (keyLeft) { leftAge = TTimeIntervalMicroSeconds32(leftAge + 1); if (leftAge> keyTimeoutTicks) keyLeft = EFalse; }
-                                    if (keyRight) { rightAge = TTimeIntervalMicroSeconds32(rightAge + 1); if (rightAge> keyTimeoutTicks) keyRight = EFalse; }
-                                    if (keyForward) { forwardAge = TTimeIntervalMicroSeconds32(forwardAge + 1); if (forwardAge> keyTimeoutTicks) keyForward = EFalse; }
-                                    if (keyBackward) { backwardAge = TTimeIntervalMicroSeconds32(backwardAge + 1); if (backwardAge> keyTimeoutTicks) keyBackward = EFalse; }
+                                    if (keyLeft) { leftAge += 1; if (leftAge > keyTimeoutTicks) keyLeft = EFalse; }
+                                    if (keyRight) { rightAge += 1; if (rightAge > keyTimeoutTicks) keyRight = EFalse; }
+                                    if (keyForward) { forwardAge += 1; if (forwardAge > keyTimeoutTicks) keyForward = EFalse; }
+                                    if (keyBackward) { backwardAge += 1; if (backwardAge > keyTimeoutTicks) keyBackward = EFalse; }
                                     if (keyLeft || keyRight)
                                         {
                                         TReal s = keyLeft ? turnSin : -turnSin;

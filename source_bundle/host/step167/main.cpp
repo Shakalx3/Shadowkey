@@ -218,6 +218,7 @@ static TInt RunViewer()
             error=window.Construct(group,2);
             if(error==KErrNone)
                 {
+                group.EnableReceiptOfFocus(ETrue);
                 group.SetOrdinalPosition(0);
                 window.SetExtent(TPoint(0,0),size);
                 // Show a visible red Window Server screen before touching EGL.

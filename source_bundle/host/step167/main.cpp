@@ -1,6 +1,4 @@
 #include <e32base.h>
-#include <fbs.h>
-#include <gdi.h>
 #include <w32std.h>
 #include <e32keys.h>
 #include <EGL/egl.h>
@@ -52,14 +50,8 @@ public:
         BuildPose(0);
         glViewport(0, 0, aWidth, aHeight);
         glEnable(GL_DEPTH_TEST);
-        glDepthFunc(GL_LEQUAL);
         glEnable(GL_TEXTURE_2D);
-        glEnable(GL_ALPHA_TEST);
-        glAlphaFuncx(GL_GREATER, 0);
         glDisable(GL_CULL_FACE);
-        glEnable(GL_BLEND);
-        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-        glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
 
         glMatrixMode(GL_PROJECTION);
         glLoadIdentity();
@@ -125,8 +117,6 @@ public:
         glTranslatex(0,0,-4*65536);
         glRotatex(iPitch*65536,65536,0,0);
         glRotatex(iYaw*65536,0,65536,0);
-        glScalex(iScale,iScale,iScale);
-        glTranslatex(-iCenterX,-iCenterY,-iCenterZ);
         glBindTexture(GL_TEXTURE_2D,iTexture);
         glColor4x(65536,65536,65536,65536);
         glDrawArrays(GL_TRIANGLES,0,KGoblinFaceCount*3);
@@ -178,9 +168,9 @@ private:
                 {
                 const TModelCorner& corner=KGoblinFaces[f].c[c];
                 const TModelVertex& p=pose[corner.vertex];
-                iVertices[out++]=p.x*256;
-                iVertices[out++]=p.y*256;
-                iVertices[out++]=p.z*256;
+                iVertices[out++]=(GLfixed)(((long long)(p.x*256-iCenterX)*iScale)>>16);
+                iVertices[out++]=(GLfixed)(((long long)(p.y*256-iCenterY)*iScale)>>16);
+                iVertices[out++]=(GLfixed)(((long long)(p.z*256-iCenterZ)*iScale)>>16);
                 iTexCoords[uv++]=corner.u*256;
                 iTexCoords[uv++]=corner.v*256;
                 }
@@ -207,8 +197,6 @@ static TInt RunViewer()
     RWsSession session;
     TInt error=session.Connect();
     if(error!=KErrNone){delete cleanup;return error;}
-    error=RFbsSession::Connect();
-    if(error!=KErrNone){session.Close();delete cleanup;return error;}
     {
     CWsScreenDevice screen(session);
     error=screen.Construct();
@@ -275,7 +263,6 @@ static TInt RunViewer()
             }
         }
     }
-    RFbsSession::Disconnect();
     session.Close();
     delete cleanup;
     return error;

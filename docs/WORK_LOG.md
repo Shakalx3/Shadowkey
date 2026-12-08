@@ -59,3 +59,14 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 2. If successful, verify the release asset and record its exact download URL here.
 3. Have the user test the SIS on the Nokia N95; record the observed texture and geometry result.
 4. Only after texture validation, begin the next controlled feature step.
+
+## 2026-12-08 — Step 166 texture-renderer build completed
+
+- GitHub Actions run `48037835309` completed with conclusion **success**.
+- Run URL: https://github.com/Shakalx3/Shadowkey/actions/runs/48037835309
+- Published SIS asset verified:
+  `Shadowkey3DViewer-48037835309.sis` (35,896 bytes).
+- Release tag: `shadowkey-step165-sis-48037835309`.
+- Direct download:
+  https://github.com/Shakalx3/Shadowkey/releases/download/shadowkey-step165-sis-48037835309/Shadowkey3DViewer-48037835309.sis
+- This confirms successful CI build and publication only. Textured rendering still requires validation on the physical Nokia N95.

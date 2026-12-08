@@ -154,8 +154,25 @@ static void RasterTriangle(TUint16* aPixels, TInt aStridePixels,
         }
     }
 
-static void DrawTexturedModel(CFbsBitmap& aBitmap, const TModelData& aModel,
-                              TInt aWidth, TInt aHeight, TReal aSinYaw, TReal aCosYaw)
+static void DrawWireLine(TUint16* aPixels, TInt aStride, TInt aWidth, TInt aHeight,
+                           TInt x0, TInt y0, TInt x1, TInt y1)
+    {
+    TInt dx = Abs(x1 - x0), sx = (x0 < x1 ? 1 : -1);
+    TInt dy = -Abs(y1 - y0), sy = (y0 < y1 ? 1 : -1);
+    TInt err = dx + dy;
+    for (;;)
+        {
+        if (x0 >= 0 && x0 < aWidth && y0 >= 0 && y0 < aHeight)
+            aPixels[y0 * aStride + x0] = 0xFFFF;
+        if (x0 == x1 && y0 == y1) break;
+        TInt e2 = 2 * err;
+        if (e2 >= dy) { err += dy; x0 += sx; }
+        if (e2 <= dx) { err += dx; y0 += sy; }
+        }
+    }
+
+static void DrawWireframeModel(CFbsBitmap& aBitmap, const TModelData& aModel,
+                               TInt aWidth, TInt aHeight, TReal aSinYaw, TReal aCosYaw)
     {
     if (aModel.vertexCount <= 0 || aModel.vertexCount > 2048 ||
         aWidth <= 0 || aHeight <= 0) return;
@@ -164,14 +181,6 @@ static void DrawTexturedModel(CFbsBitmap& aBitmap, const TModelData& aModel,
     TProjectedPoint* projected = static_cast<TProjectedPoint*>(
         User::Alloc(sizeof(TProjectedPoint) * aModel.vertexCount));
     if (!projected) return;
-    TReal* depthBuffer = static_cast<TReal*>(
-        User::Alloc(sizeof(TReal) * aWidth * aHeight));
-    if (!depthBuffer)
-        {
-        User::Free(projected);
-        return;
-        }
-    for (TInt i = 0; i < aWidth * aHeight; ++i) depthBuffer[i] = 0.0;
     ProjectModel(aModel, projected, cx, cy, cz, scale, aWidth, aHeight, aSinYaw, aCosYaw);
 
     aBitmap.LockHeap(ETrue);
@@ -179,25 +188,31 @@ static void DrawTexturedModel(CFbsBitmap& aBitmap, const TModelData& aModel,
     if (!pixels)
         {
         aBitmap.UnlockHeap(ETrue);
-        User::Free(depthBuffer);
         User::Free(projected);
         return;
         }
     TInt stride = CFbsBitmap::ScanLineLength(aWidth, EColor64K) / 2;
     for (TInt y=0; y<aHeight; ++y)
         for (TInt x=0; x<aWidth; ++x)
-            pixels[y*stride+x] = 0x1082;
+            pixels[y*stride+x] = 0x0000;
+
+    // Draw only the original triangle edges. No texture sampling, UV math,
+    // polygon filling, vertex remapping, or topology changes are performed.
     for (TInt i=0; i<aModel.faceCount; ++i)
         {
         const TModelFace& f = aModel.faces[i];
         if (f.a >= aModel.vertexCount || f.b >= aModel.vertexCount || f.c >= aModel.vertexCount) continue;
-        RasterTriangle(pixels, stride, aWidth, aHeight,
-            projected[f.a], projected[f.b], projected[f.c],
-            f.u0, f.v0, f.u1, f.v1, f.u2, f.v2,
-            depthBuffer, aModel);
+        DrawWireLine(pixels, stride, aWidth, aHeight,
+                     projected[f.a].iPoint.iX, projected[f.a].iPoint.iY,
+                     projected[f.b].iPoint.iX, projected[f.b].iPoint.iY);
+        DrawWireLine(pixels, stride, aWidth, aHeight,
+                     projected[f.b].iPoint.iX, projected[f.b].iPoint.iY,
+                     projected[f.c].iPoint.iX, projected[f.c].iPoint.iY);
+        DrawWireLine(pixels, stride, aWidth, aHeight,
+                     projected[f.c].iPoint.iX, projected[f.c].iPoint.iY,
+                     projected[f.a].iPoint.iX, projected[f.a].iPoint.iY);
         }
     aBitmap.UnlockHeap(ETrue);
-    User::Free(depthBuffer);
     User::Free(projected);
     }
 
@@ -260,7 +275,7 @@ static TInt RunViewer()
                     error = frame.Create(size, EColor64K);
                     if (error == KErrNone)
                         {
-                        DrawTexturedModel(frame, KModels[0],
+                        DrawWireframeModel(frame, KModels[0],
                                           size.iWidth, size.iHeight,
                                           sinYaw, cosYaw);
                         window.Invalidate(full);
@@ -321,7 +336,7 @@ static TInt RunViewer()
                                     sinYaw *= correction;
                                     cosYaw *= correction;
                                     }
-                                DrawTexturedModel(frame, KModels[0],
+                                DrawWireframeModel(frame, KModels[0],
                                                   size.iWidth, size.iHeight,
                                                   sinYaw, cosYaw);
                                 window.Invalidate(full);

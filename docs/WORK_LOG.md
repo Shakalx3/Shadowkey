@@ -84,3 +84,18 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - ARMv5 SIS build: triggered by this commit; result and release asset pending verification.
 - Nokia N95 rotation test: pending.
 - Next: verify the GitHub Actions run, publish/verify the versioned SIS, then ask for device test.
+
+
+## 2026-12-08 — Step 166 rotation fix built and SIS published
+
+- Source commit: `99deefbab7b2937b351fd25b35cb1bc4f217ab40`.
+- GitHub Actions run `48038731857` completed with conclusion **success**.
+- Run URL: https://github.com/Shakalx3/Shadowkey/actions/runs/48038731857
+- Both `build-e32` and `package-sis` jobs completed successfully, including ARMv5 compilation, S60 FP1 SIS creation, and release publication.
+- Verified release tag: `shadowkey-step165-sis-48038731857`.
+- Verified SIS asset: `Shadowkey3DViewer-48038731857.sis` (36,212 bytes).
+- Direct download:
+  https://github.com/Shakalx3/Shadowkey/releases/download/shadowkey-step165-sis-48038731857/Shadowkey3DViewer-48038731857.sis
+- SHA-256: `d542f61e92d25c95aa34fd0a0a07df6903554a6e7fafea6fc3d80b96e2b5f8cc`.
+- Build and publication are verified. Actual rotation on the physical Nokia N95 remains **untested**.
+- Next: install this SIS on the N95 and confirm whether the wolf now rotates continuously while retaining the correct texture and geometry.

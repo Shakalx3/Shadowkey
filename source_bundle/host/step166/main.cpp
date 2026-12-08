@@ -187,9 +187,15 @@ static TInt RunViewer()
                     TReal posY = 69.5;
                     TReal dirX = -1.0;
                     TReal dirY = 0.0;
-                    const TReal turnSin = 0.1790295734; // sin(0.18)
-                    const TReal turnCos = 0.9838436928; // cos(0.18)
-                    const TReal moveStep = 0.80; // about 2.9x faster per movement tick
+                    // Continuous input is sampled at the 30 Hz simulation tick.
+                    // Rates are tuned to feel close to the previous key-repeat speed.
+                    const TReal turnSin = 0.0599640065; // sin(0.06 rad)
+                    const TReal turnCos = 0.9982005399; // cos(0.06 rad)
+                    const TReal moveStep = 0.18; // 5.4 map units per second at 30 Hz
+                    TBool keyLeft = EFalse;
+                    TBool keyRight = EFalse;
+                    TBool keyForward = EFalse;
+                    TBool keyBackward = EFalse;
                     TBool running = ETrue;
                     const TRect full(0, 0, size.iWidth, size.iHeight);
 
@@ -229,44 +235,45 @@ static TInt RunViewer()
                                     {
                                     TWsEvent event;
                                     session.GetEvent(event);
-                                    if (event.Type() == EEventKey)
+                                    TInt eventType = event.Type();
+                                    if (eventType == EEventKeyDown || eventType == EEventKeyUp ||
+                                        eventType == EEventKey)
                                         {
                                         TInt key = event.Key()->iCode;
-                                        TReal nextX = posX;
-                                        TReal nextY = posY;
+                                        TBool pressed = (eventType != EEventKeyUp);
                                         if (key == EKeyEscape || key == EKeyBackspace)
-                                            running = EFalse;
-                                        else if (key == EKeyLeftArrow)
                                             {
-                                            TReal nx = dirX * turnCos + dirY * turnSin;
-                                            TReal ny = -dirX * turnSin + dirY * turnCos;
-                                            dirX = nx; dirY = ny;
+                                            if (pressed) running = EFalse;
                                             }
-                                        else if (key == EKeyRightArrow)
-                                            {
-                                            TReal nx = dirX * turnCos - dirY * turnSin;
-                                            TReal ny = dirX * turnSin + dirY * turnCos;
-                                            dirX = nx; dirY = ny;
-                                            }
-                                        else if (key == EKeyUpArrow)
-                                            { nextX += dirX * moveStep; nextY += dirY * moveStep; }
-                                        else if (key == EKeyDownArrow)
-                                            { nextX -= dirX * moveStep; nextY -= dirY * moveStep; }
-
-                                        if (key == EKeyUpArrow || key == EKeyDownArrow)
-                                            {
-                                            if (IsWalkable(nextX, posY)) posX = nextX;
-                                            if (IsWalkable(posX, nextY)) posY = nextY;
-                                            }
-                                        RenderLevel(frame, posX, posY, dirX, dirY);
-                                        window.Invalidate(full);
-                                        session.Flush();
+                                        else if (key == EKeyLeftArrow) keyLeft = pressed;
+                                        else if (key == EKeyRightArrow) keyRight = pressed;
+                                        else if (key == EKeyUpArrow) keyForward = pressed;
+                                        else if (key == EKeyDownArrow) keyBackward = pressed;
                                         }
                                     session.EventReady(&eventStatus);
                                     }
 
                                 if (timerStatus != KRequestPending)
                                     {
+                                    // Apply held controls once per frame, rather than
+                                    // moving by a fixed jump on each key event.
+                                    if (keyLeft || keyRight)
+                                        {
+                                        TReal s = (keyLeft ? turnSin : -turnSin);
+                                        TReal nx = dirX * turnCos + dirY * s;
+                                        TReal ny = -dirX * s + dirY * turnCos;
+                                        dirX = nx;
+                                        dirY = ny;
+                                        }
+                                    TReal forward = (keyForward ? moveStep : 0.0) -
+                                                    (keyBackward ? moveStep : 0.0);
+                                    if (forward != 0.0)
+                                        {
+                                        TReal nextX = posX + dirX * forward;
+                                        TReal nextY = posY + dirY * forward;
+                                        if (IsWalkable(nextX, posY)) posX = nextX;
+                                        if (IsWalkable(posX, nextY)) posY = nextY;
+                                        }
                                     RenderLevel(frame, posX, posY, dirX, dirY);
                                     window.Invalidate(full);
                                     session.Flush();

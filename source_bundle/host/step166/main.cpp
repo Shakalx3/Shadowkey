@@ -189,7 +189,7 @@ static TInt RunViewer()
                     TReal dirY = 0.0;
                     const TReal turnSin = 0.1790295734; // sin(0.18)
                     const TReal turnCos = 0.9838436928; // cos(0.18)
-                    const TReal moveStep = 0.28;
+                    const TReal moveStep = 0.80; // about 2.9x faster per movement tick
                     TBool running = ETrue;
                     const TRect full(0, 0, size.iWidth, size.iHeight);
 
@@ -238,14 +238,14 @@ static TInt RunViewer()
                                             running = EFalse;
                                         else if (key == EKeyLeftArrow)
                                             {
-                                            TReal nx = dirX * turnCos - dirY * turnSin;
-                                            TReal ny = dirX * turnSin + dirY * turnCos;
+                                            TReal nx = dirX * turnCos + dirY * turnSin;
+                                            TReal ny = -dirX * turnSin + dirY * turnCos;
                                             dirX = nx; dirY = ny;
                                             }
                                         else if (key == EKeyRightArrow)
                                             {
-                                            TReal nx = dirX * turnCos + dirY * turnSin;
-                                            TReal ny = -dirX * turnSin + dirY * turnCos;
+                                            TReal nx = dirX * turnCos - dirY * turnSin;
+                                            TReal ny = dirX * turnSin + dirY * turnCos;
                                             dirX = nx; dirY = ny;
                                             }
                                         else if (key == EKeyUpArrow)

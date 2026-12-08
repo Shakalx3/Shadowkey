@@ -171,10 +171,49 @@ static void DrawWireLine(TUint16* aPixels, TInt aStride, TInt aWidth, TInt aHeig
         }
     }
 
+static TInt ProjectedFaceFacing(const TModelFace& aFace,
+                                    const TProjectedPoint* aProjected,
+                                    TInt aVertexCount)
+    {
+    if (aFace.a < 0 || aFace.b < 0 || aFace.c < 0 ||
+        aFace.a >= aVertexCount || aFace.b >= aVertexCount ||
+        aFace.c >= aVertexCount) return 0;
+    TInt x0=aProjected[aFace.a].iPoint.iX;
+    TInt y0=aProjected[aFace.a].iPoint.iY;
+    TInt x1=aProjected[aFace.b].iPoint.iX;
+    TInt y1=aProjected[aFace.b].iPoint.iY;
+    TInt x2=aProjected[aFace.c].iPoint.iX;
+    TInt y2=aProjected[aFace.c].iPoint.iY;
+    TInt64 area = (TInt64)(x1-x0)*(y2-y0) - (TInt64)(y1-y0)*(x2-x0);
+    if (area > 0) return 1;
+    if (area < 0) return -1;
+    return 0;
+    }
+
+static TBool FacesShareEdge(const TModelFace& a, const TModelFace& b,
+                            TInt v0, TInt v1)
+    {
+    TInt matches = 0;
+    TInt av[3] = {a.a, a.b, a.c};
+    TInt bv[3] = {b.a, b.b, b.c};
+    TBool has0 = EFalse, has1 = EFalse;
+    for (TInt i=0; i<3; ++i)
+        {
+        if (av[i] == v0) has0 = ETrue;
+        if (av[i] == v1) has1 = ETrue;
+        }
+    if (!has0 || !has1) return EFalse;
+    for (TInt i=0; i<3; ++i)
+        for (TInt k=0; k<3; ++k)
+            if (bv[k] == av[i]) ++matches;
+    return (matches >= 2);
+    }
+
 static void DrawWireframeModel(CFbsBitmap& aBitmap, const TModelData& aModel,
                                TInt aWidth, TInt aHeight, TReal aSinYaw, TReal aCosYaw)
     {
     if (aModel.vertexCount <= 0 || aModel.vertexCount > 2048 ||
+        aModel.faceCount <= 0 || aModel.faceCount > 8192 ||
         aWidth <= 0 || aHeight <= 0) return;
     TReal cx=0.0, cy=0.0, cz=0.0, scale=1.0;
     CalculateModelBounds(aModel, cx, cy, cz, scale);
@@ -182,6 +221,15 @@ static void DrawWireframeModel(CFbsBitmap& aBitmap, const TModelData& aModel,
         User::Alloc(sizeof(TProjectedPoint) * aModel.vertexCount));
     if (!projected) return;
     ProjectModel(aModel, projected, cx, cy, cz, scale, aWidth, aHeight, aSinYaw, aCosYaw);
+
+    TInt positive=0, negative=0;
+    for (TInt i=0; i<aModel.faceCount; ++i)
+        {
+        TInt facing = ProjectedFaceFacing(aModel.faces[i], projected, aModel.vertexCount);
+        if (facing > 0) ++positive;
+        else if (facing < 0) ++negative;
+        }
+    TInt frontSign = (positive >= negative) ? 1 : -1;
 
     aBitmap.LockHeap(ETrue);
     TUint16* pixels = reinterpret_cast<TUint16*>(aBitmap.DataAddress());
@@ -196,21 +244,32 @@ static void DrawWireframeModel(CFbsBitmap& aBitmap, const TModelData& aModel,
         for (TInt x=0; x<aWidth; ++x)
             pixels[y*stride+x] = 0x0000;
 
-    // Draw only the original triangle edges. No texture sampling, UV math,
-    // polygon filling, vertex remapping, or topology changes are performed.
+    // Silhouette diagnostic: keep the original first-wolf vertices and
+    // triangles, cull the back-facing half, and draw only edges separating
+    // a front-facing triangle from a back-facing triangle or mesh boundary.
+    // This removes internal triangulation lines without changing topology.
     for (TInt i=0; i<aModel.faceCount; ++i)
         {
         const TModelFace& f = aModel.faces[i];
-        if (f.a >= aModel.vertexCount || f.b >= aModel.vertexCount || f.c >= aModel.vertexCount) continue;
-        DrawWireLine(pixels, stride, aWidth, aHeight,
-                     projected[f.a].iPoint.iX, projected[f.a].iPoint.iY,
-                     projected[f.b].iPoint.iX, projected[f.b].iPoint.iY);
-        DrawWireLine(pixels, stride, aWidth, aHeight,
-                     projected[f.b].iPoint.iX, projected[f.b].iPoint.iY,
-                     projected[f.c].iPoint.iX, projected[f.c].iPoint.iY);
-        DrawWireLine(pixels, stride, aWidth, aHeight,
-                     projected[f.c].iPoint.iX, projected[f.c].iPoint.iY,
-                     projected[f.a].iPoint.iX, projected[f.a].iPoint.iY);
+        if (ProjectedFaceFacing(f, projected, aModel.vertexCount) != frontSign) continue;
+        TInt ev0[3] = {f.a, f.b, f.c};
+        TInt ev1[3] = {f.b, f.c, f.a};
+        for (TInt e=0; e<3; ++e)
+            {
+            TInt neighborFront = 0;
+            for (TInt j=0; j<aModel.faceCount; ++j)
+                {
+                if (j == i) continue;
+                const TModelFace& other = aModel.faces[j];
+                if (!FacesShareEdge(f, other, ev0[e], ev1[e])) continue;
+                if (ProjectedFaceFacing(other, projected, aModel.vertexCount) == frontSign)
+                    ++neighborFront;
+                }
+            if (neighborFront == 0)
+                DrawWireLine(pixels, stride, aWidth, aHeight,
+                    projected[ev0[e]].iPoint.iX, projected[ev0[e]].iPoint.iY,
+                    projected[ev1[e]].iPoint.iX, projected[ev1[e]].iPoint.iY);
+            }
         }
     aBitmap.UnlockHeap(ETrue);
     User::Free(projected);

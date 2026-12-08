@@ -28,8 +28,7 @@ void Draw(CWindowGc* gc, const Layout& layout, bool pulse) {
   Fill(gc, {layout.exit.x+layout.exit.width/2-2,layout.exit.y+8,4,layout.exit.height-16}, 0x00ffffff);
 }
 bool IsExitKey(TInt key) {
-  return key == EKeyRightSoftkey || key == EKeyEscape ||
-         key == EKeyBackspace;
+  return key == EKeyEscape || key == EKeyBackspace;
 }
 bool IsSelectKey(TInt key) {
   return key == EKeyEnter || key == EKeyDevice3;
@@ -47,10 +46,10 @@ TInt RunWindow(RWsSession& session, CWsScreenDevice& screen, CWindowGc& gc) {
   Model model;
   group.SetOrdinalPosition(0);
   group.EnableReceiptOfFocus(ETrue);
+  group.SetAcceptsFocus(ETrue);
   window.SetExtent(TPoint(0,0),size);
   window.SetVisible(ETrue);
   window.Activate();
-  window.SetFocus(ETrue);
   TRequestStatus events, redraws;
   session.EventReady(&events);
   session.RedrawReady(&redraws);

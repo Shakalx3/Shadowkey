@@ -99,3 +99,19 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - SHA-256: `d542f61e92d25c95aa34fd0a0a07df6903554a6e7fafea6fc3d80b96e2b5f8cc`.
 - Build and publication are verified. Actual rotation on the physical Nokia N95 remains **untested**.
 - Next: install this SIS on the N95 and confirm whether the wolf now rotates continuously while retaining the correct texture and geometry.
+
+
+## 2026-12-08 — Switch diagnostic viewer from wolf to goblin NPC
+
+- User confirmed the wolf now rotates on the physical Nokia N95; rotation is functional but not smooth.
+- For a second independent extraction/rendering test, selected model slot `61`, `goblin.bin`, from the game's `models.txt`. This is a character/NPC model with a declared 128×128 texture, rather than another static prop.
+- Updated `tools/export_native_viewer_mesh.py` to export only slot 61 and name it `goblin`; the same record parser, face indices, little-endian 8.8 UV extraction, RGB444 texture extraction, and generated native model-data format are reused.
+- Updated `source_bundle/host/step165/main.cpp` comments to identify the single-model diagnostic as the goblin viewer. Rendering, depth buffering, UV interpolation, texture conversion, and timer rotation logic remain unchanged.
+- Updated `.github/workflows/step165-native-3d-viewer.yml` labels and release notes for the NPC test.
+- Commits:
+  - exporter: `5227a25bf0384206d92e44cf8f176733775ab07a`
+  - viewer source: `ac7104cc24865bf871f721d79f8eb291b0e2fc7f`
+  - workflow: `9e43c4ef48843aa4c97e95af6b31498bb8478fad`
+- The goblin record has not yet been validated by the exporter/CI; build and SIS publication are pending.
+- Physical N95 test is pending. This test will establish whether the same extraction/rendering path works on a second, independently selected NPC asset.
+- Next: verify the final workflow run, inspect its model manifest and build result, verify the versioned SIS release, then request the on-device visual check.

@@ -129,3 +129,14 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - SHA-256: `06865421270fe007c4e21a22292cb26be8c222df6bbf7e6c764ba36839f761ec`.
 - Export and build success do not establish that the model looks correct on the physical N95. Visual/texture correctness remains pending user device test.
 - Next: install and inspect the goblin on the N95; if correct, investigate NPC skeletal/vertex animation resources and playback format.
+
+## 2026-12-08 — Goblin embedded geometry animation prototype
+
+- User confirmed the goblin model and texture render correctly on the physical Nokia N95; the extraction/UV/texture pipeline is now the validated baseline.
+- Binary inspection of `models.idx` and `models.huge`: goblin slot 61 has 100 geometry frames and 128 vertices per frame (record offset 1,888,114; size 107,470 bytes). Wolf slot 68 has 70 geometry frames; zombie slot 69 has 157.
+- The previous exporter parsed only the first XYZ frame and skipped the remaining frame blocks. No external skeleton file is needed for this first animation test: the candidate animation is embedded as sequential vertex poses in the model record.
+- Exporter now writes all poses into a flattened vertex array and records frame count in `TModelData`.
+- Viewer now selects successive pose blocks on its existing 150 ms timer while preserving the validated face/UV/texture pipeline and yaw rotation.
+- Playback currently advances one source pose per 150 ms tick (~6.7 FPS); source timing and whether all 100 frames form a single loop remain unverified. Device test is required.
+- Commits: exporter `3b89a70f58b2f809578c544684e8b6dedd3a3118`; viewer `1fb07e11889d96c48f8cae912da1616d99fba357`.
+- Build/release status: pending.

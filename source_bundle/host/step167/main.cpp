@@ -81,7 +81,9 @@ public:
         glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,KGoblinTextureWidth,
             KGoblinTextureHeight,0,GL_RGBA,GL_UNSIGNED_SHORT_4_4_4_4,rgba);
         User::Free(rgba);
-        if (glGetError()!=GL_NO_ERROR) return KErrNotSupported;
+        // Do not import glGetError here: the working Step166 GLES baseline
+        // uses the same fixed-function pipeline without this extra GLES entry point.
+        // On the N95 this extra static import can prevent the E32 image from loading.
         glEnableClientState(GL_VERTEX_ARRAY);
         glEnableClientState(GL_TEXTURE_COORD_ARRAY);
         glVertexPointer(3,GL_FIXED,0,iVertices);

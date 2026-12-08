@@ -95,20 +95,62 @@ static TInt WrapTextureCoordinate(TInt aCoordinate, TInt aSize)
     return result;
     }
 
-static void DrawWireLine(TUint16* aPixels, TInt aStride, TInt aWidth, TInt aHeight,
-                           TInt x0, TInt y0, TInt x1, TInt y1)
+static void RasterizeDepthTriangle(TReal* aDepth, TInt aWidth, TInt aHeight,
+                                     TInt aStride, const TProjectedPoint& p0,
+                                     const TProjectedPoint& p1,
+                                     const TProjectedPoint& p2)
     {
-    TInt dx = Abs(x1 - x0), sx = (x0 < x1 ? 1 : -1);
-    TInt dy = -Abs(y1 - y0), sy = (y0 < y1 ? 1 : -1);
-    TInt err = dx + dy;
+    TInt x0=p0.iPoint.iX, y0=p0.iPoint.iY;
+    TInt x1=p1.iPoint.iX, y1=p1.iPoint.iY;
+    TInt x2=p2.iPoint.iX, y2=p2.iPoint.iY;
+    TReal area=(TReal)(x1-x0)*(y2-y0)-(TReal)(y1-y0)*(x2-x0);
+    if (Abs((TInt)area) < 1) return;
+    TInt minX=ClampInt(Min(x0,Min(x1,x2)),0,aWidth-1);
+    TInt maxX=ClampInt(Max(x0,Max(x1,x2)),0,aWidth-1);
+    TInt minY=ClampInt(Min(y0,Min(y1,y2)),0,aHeight-1);
+    TInt maxY=ClampInt(Max(y0,Max(y1,y2)),0,aHeight-1);
+    for (TInt y=minY; y<=maxY; ++y)
+        for (TInt x=minX; x<=maxX; ++x)
+            {
+            TReal px=x+0.5, py=y+0.5;
+            TReal w0=((x1-px)*(y2-py)-(y1-py)*(x2-px))/area;
+            TReal w1=((x2-px)*(y0-py)-(y2-py)*(x0-px))/area;
+            TReal w2=1.0-w0-w1;
+            if (w0 < -0.001 || w1 < -0.001 || w2 < -0.001) continue;
+            TReal invDepth=w0*p0.iInvDepth+w1*p1.iInvDepth+w2*p2.iInvDepth;
+            TInt index=y*aStride+x;
+            if (invDepth > aDepth[index]) aDepth[index]=invDepth;
+            }
+    }
+
+static void DrawDepthLine(TUint16* aPixels, const TReal* aDepth,
+                          TInt aStride, TInt aWidth, TInt aHeight,
+                          const TProjectedPoint& p0, const TProjectedPoint& p1)
+    {
+    TInt x0=p0.iPoint.iX, y0=p0.iPoint.iY;
+    TInt x1=p1.iPoint.iX, y1=p1.iPoint.iY;
+    TInt dx=Abs(x1-x0), sx=(x0<x1?1:-1);
+    TInt dy=-Abs(y1-y0), sy=(y0<y1?1:-1);
+    TInt err=dx+dy;
+    TInt steps=Max(dx,-dy);
+    TInt step=0;
     for (;;)
         {
-        if (x0 >= 0 && x0 < aWidth && y0 >= 0 && y0 < aHeight)
-            aPixels[y0 * aStride + x0] = 0xFFFF;
-        if (x0 == x1 && y0 == y1) break;
-        TInt e2 = 2 * err;
-        if (e2 >= dy) { err += dy; x0 += sx; }
-        if (e2 <= dx) { err += dx; y0 += sy; }
+        if (x0>=0 && x0<aWidth && y0>=0 && y0<aHeight)
+            {
+            TReal t=(steps>0?(TReal)step/steps:0.0);
+            TReal invDepth=p0.iInvDepth+(p1.iInvDepth-p0.iInvDepth)*t;
+            TInt index=y0*aStride+x0;
+            // Small tolerance keeps shared triangle edges stable despite
+            // integer pixel rounding during depth rasterization.
+            if (invDepth+0.012 >= aDepth[index])
+                aPixels[index]=0xFFFF;
+            }
+        if (x0==x1 && y0==y1) break;
+        TInt e2=2*err;
+        if (e2>=dy) { err+=dy; x0+=sx; }
+        if (e2<=dx) { err+=dx; y0+=sy; }
+        ++step;
         }
     }
 
@@ -157,46 +199,59 @@ static void DrawWireframeModel(CFbsBitmap& aBitmap, const TModelData& aModel,
         aModel.faceCount <= 0 || aModel.faceCount > 8192 ||
         aWidth <= 0 || aHeight <= 0) return;
     TReal cx=0.0, cy=0.0, cz=0.0, scale=1.0;
-    CalculateModelBounds(aModel, cx, cy, cz, scale);
-    TProjectedPoint* projected = static_cast<TProjectedPoint*>(
-        User::Alloc(sizeof(TProjectedPoint) * aModel.vertexCount));
-    if (!projected) return;
-    ProjectModel(aModel, projected, cx, cy, cz, scale, aWidth, aHeight, aSinYaw, aCosYaw);
-
+    CalculateModelBounds(aModel,cx,cy,cz,scale);
+    TProjectedPoint* projected=static_cast<TProjectedPoint*>(
+        User::Alloc(sizeof(TProjectedPoint)*aModel.vertexCount));
+    TInt stride=CFbsBitmap::ScanLineLength(aWidth,EColor64K)/2;
+    TReal* depth=static_cast<TReal*>(User::Alloc(sizeof(TReal)*stride*aHeight));
+    if (!projected || !depth)
+        {
+        if (projected) User::Free(projected);
+        if (depth) User::Free(depth);
+        return;
+        }
+    ProjectModel(aModel,projected,cx,cy,cz,scale,aWidth,aHeight,aSinYaw,aCosYaw);
     aBitmap.LockHeap(ETrue);
-    TUint16* pixels = reinterpret_cast<TUint16*>(aBitmap.DataAddress());
+    TUint16* pixels=reinterpret_cast<TUint16*>(aBitmap.DataAddress());
     if (!pixels)
         {
         aBitmap.UnlockHeap(ETrue);
+        User::Free(depth);
         User::Free(projected);
         return;
         }
-    TInt stride = CFbsBitmap::ScanLineLength(aWidth, EColor64K) / 2;
-    for (TInt y=0; y<aHeight; ++y)
-        for (TInt x=0; x<aWidth; ++x)
-            pixels[y*stride+x] = 0x0000;
+    for (TInt y=0;y<aHeight;++y)
+        for (TInt x=0;x<stride;++x)
+            {
+            pixels[y*stride+x]=0x0000;
+            depth[y*stride+x]=0.0;
+            }
 
-    // Diagnostic pass: draw the exact exported triangle edges without
-    // back-face classification or silhouette extraction. This deliberately
-    // preserves the source vertex/index topology so the wolf's actual shape
-    // can be checked independently of winding and adjacency assumptions.
-    for (TInt i=0; i<aModel.faceCount; ++i)
+    // First pass: build a camera-depth buffer from every valid triangle.
+    // This is independent of face winding and hides edges on the far side.
+    for (TInt i=0;i<aModel.faceCount;++i)
         {
-        const TModelFace& f = aModel.faces[i];
-        if (f.a < 0 || f.b < 0 || f.c < 0 ||
-            f.a >= aModel.vertexCount || f.b >= aModel.vertexCount ||
-            f.c >= aModel.vertexCount) continue;
-        DrawWireLine(pixels, stride, aWidth, aHeight,
-                     projected[f.a].iPoint.iX, projected[f.a].iPoint.iY,
-                     projected[f.b].iPoint.iX, projected[f.b].iPoint.iY);
-        DrawWireLine(pixels, stride, aWidth, aHeight,
-                     projected[f.b].iPoint.iX, projected[f.b].iPoint.iY,
-                     projected[f.c].iPoint.iX, projected[f.c].iPoint.iY);
-        DrawWireLine(pixels, stride, aWidth, aHeight,
-                     projected[f.c].iPoint.iX, projected[f.c].iPoint.iY,
-                     projected[f.a].iPoint.iX, projected[f.a].iPoint.iY);
+        const TModelFace& f=aModel.faces[i];
+        if (f.a<0 || f.b<0 || f.c<0 ||
+            f.a>=aModel.vertexCount || f.b>=aModel.vertexCount ||
+            f.c>=aModel.vertexCount) continue;
+        RasterizeDepthTriangle(depth,aWidth,aHeight,stride,
+                               projected[f.a],projected[f.b],projected[f.c]);
+        }
+
+    // Second pass: draw mesh edges only where they are not occluded.
+    for (TInt i=0;i<aModel.faceCount;++i)
+        {
+        const TModelFace& f=aModel.faces[i];
+        if (f.a<0 || f.b<0 || f.c<0 ||
+            f.a>=aModel.vertexCount || f.b>=aModel.vertexCount ||
+            f.c>=aModel.vertexCount) continue;
+        DrawDepthLine(pixels,depth,stride,aWidth,aHeight,projected[f.a],projected[f.b]);
+        DrawDepthLine(pixels,depth,stride,aWidth,aHeight,projected[f.b],projected[f.c]);
+        DrawDepthLine(pixels,depth,stride,aWidth,aHeight,projected[f.c],projected[f.a]);
         }
     aBitmap.UnlockHeap(ETrue);
+    User::Free(depth);
     User::Free(projected);
     }
 

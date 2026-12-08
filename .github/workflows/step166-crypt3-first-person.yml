@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - ".github/workflows/step166-native-3d-viewer.yml"
+      - ".github/workflows/step166-crypt3-first-person.yml"
       - "source_bundle/host/step166/**"
       - "tools/export_native_crypt3_level.py"
       - "source_bundle/shadowkey_step35_work/game_assets/The_Elder_Scrolls_Travels_Shadowkey/system/apps/6R51/Crypt3.zmp"
@@ -86,7 +86,7 @@ jobs:
           tag="shadowkey-step166-e32-$GITHUB_RUN_ID"
           gh release create "$tag" stage/ShadowkeyCrypt3Explorer.exe \
             --repo "$GITHUB_REPOSITORY" \
-            --title "Shadowkey Step165 native 3D viewer E32" \
+            --title "Shadowkey Step166 Crypt3 first-person explorer E32" \
             --notes "Native S60 3rd Edition FP1 first-person Crypt3 dungeon explorer. Uses the decoded 128x128 level grid, collision mask and indexed Crypt3 stone texture."
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
@@ -135,7 +135,7 @@ jobs:
         shell: pwsh
         run: |
           @(
-            '#{"Shadowkey 3D Viewer"},(0xE000BEF2),1,0,0,TYPE=SA'
+            '#{"Shadowkey Crypt3 Explorer"},(0xE000BEF2),1,0,0,TYPE=SA'
             '[0x102032BE], 0, 0, 0, {"S60 3rd Edition FP1"}'
             '%{"OpenAI"}'
             ':"OpenAI"'
@@ -160,7 +160,7 @@ jobs:
           $tag = "shadowkey-step166-sis-$env:GITHUB_RUN_ID"
           $versionedSis = "stage/ShadowkeyCrypt3Explorer-$env:GITHUB_RUN_ID.sis"
           $hash = (Get-FileHash $versionedSis -Algorithm SHA256).Hash
-          gh release create $tag $versionedSis --repo $env:GITHUB_REPOSITORY --title "Shadowkey Step165 native 3D viewer SIS" --notes "Install on Nokia N95 / S60 3rd Edition FP1. First-person raycaster using the original Crypt3 grid and a cropped RGB565 stone texture. Arrow keys move and turn; Escape exits. SHA256: $hash"
+          gh release create $tag $versionedSis --repo $env:GITHUB_REPOSITORY --title "Shadowkey Step166 Crypt3 first-person explorer SIS" --notes "Install on Nokia N95 / S60 3rd Edition FP1. First-person raycaster using the original Crypt3 grid and a cropped RGB565 stone texture. Arrow keys move and turn; Escape exits. SHA256: $hash"
           if ($LASTEXITCODE -ne 0) { throw "GitHub release publication failed" }
 
       - name: Publish SIS and build logs as workflow artifact

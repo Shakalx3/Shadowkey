@@ -1,7 +1,6 @@
 #include <e32base.h>
 #include <w32std.h>
 #include <e32keys.h>
-#include <fbs.h>
 #include <gdi.h>
 #include <EGL/egl.h>
 #include <GLES/gl.h>
@@ -201,8 +200,6 @@ static TInt RunViewer()
     RWsSession session;
     TInt error=session.Connect();
     if(error!=KErrNone){delete cleanup;return error;}
-    error=RFbsSession::Connect();
-    if(error!=KErrNone){session.Close();delete cleanup;return error;}
     {
     CWsScreenDevice screen(session);
     error=screen.Construct();
@@ -314,7 +311,6 @@ static TInt RunViewer()
         }
         }
     }
-    RFbsSession::Disconnect();
     session.Close();
     delete cleanup;
     return error;

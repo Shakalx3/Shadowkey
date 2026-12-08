@@ -136,9 +136,9 @@ static TInt RunViewer()
                     TBool keyLeft = EFalse, keyRight = EFalse, keyForward = EFalse, keyBackward = EFalse;
                     // Some S60 key paths omit EEventKeyUp. Expire a held key if
                     // its repeat stream also stops, preventing runaway movement.
-                    const TInt keyTimeoutUs = 700000;
-                    TTimeIntervalMicroSeconds32 leftAge(keyTimeoutUs), rightAge(keyTimeoutUs),
-                        forwardAge(keyTimeoutUs), backwardAge(keyTimeoutUs);
+                    const TInt keyTimeoutTicks = 21; // 21 x 33.3 ms ~= 700 ms
+                    TInt leftAge = keyTimeoutTicks, rightAge = keyTimeoutTicks;
+                    TInt forwardAge = keyTimeoutTicks, backwardAge = keyTimeoutTicks;
                     TBool running = ETrue;
                     const TRect full(0, 0, size.iWidth, size.iHeight);
                     CFbsBitmap frame;
@@ -179,20 +179,20 @@ static TInt RunViewer()
                                         TTime now;
                                         now.UniversalTime();
                                         if (key == EKeyEscape || key == EKeyBackspace) { if (pressed) running = EFalse; }
-                                        else if (key == EKeyLeftArrow) { keyLeft = pressed; leftAge = TTimeIntervalMicroSeconds32(0); }
-                                        else if (key == EKeyRightArrow) { keyRight = pressed; rightAge = TTimeIntervalMicroSeconds32(0); }
-                                        else if (key == EKeyUpArrow) { keyForward = pressed; forwardAge = TTimeIntervalMicroSeconds32(0); }
-                                        else if (key == EKeyDownArrow) { keyBackward = pressed; backwardAge = TTimeIntervalMicroSeconds32(0); }
+                                        else if (key == EKeyLeftArrow) { keyLeft = pressed; leftAge = 0; }
+                                        else if (key == EKeyRightArrow) { keyRight = pressed; rightAge = 0; }
+                                        else if (key == EKeyUpArrow) { keyForward = pressed; forwardAge = 0; }
+                                        else if (key == EKeyDownArrow) { keyBackward = pressed; backwardAge = 0; }
                                         }
                                     session.EventReady(&eventStatus);
                                     }
                                 if (timerStatus != KRequestPending)
                                     {
                                     // Ages are measured in frame ticks; key events/repeats refresh them.
-                                    if (keyLeft) { leftAge = TTimeIntervalMicroSeconds32(leftAge.Int64() + 33333); if (leftAge.Int64() > keyTimeoutUs) keyLeft = EFalse; }
-                                    if (keyRight) { rightAge = TTimeIntervalMicroSeconds32(rightAge.Int64() + 33333); if (rightAge.Int64() > keyTimeoutUs) keyRight = EFalse; }
-                                    if (keyForward) { forwardAge = TTimeIntervalMicroSeconds32(forwardAge.Int64() + 33333); if (forwardAge.Int64() > keyTimeoutUs) keyForward = EFalse; }
-                                    if (keyBackward) { backwardAge = TTimeIntervalMicroSeconds32(backwardAge.Int64() + 33333); if (backwardAge.Int64() > keyTimeoutUs) keyBackward = EFalse; }
+                                    if (keyLeft) { leftAge = TTimeIntervalMicroSeconds32(leftAge + 1); if (leftAge> keyTimeoutTicks) keyLeft = EFalse; }
+                                    if (keyRight) { rightAge = TTimeIntervalMicroSeconds32(rightAge + 1); if (rightAge> keyTimeoutTicks) keyRight = EFalse; }
+                                    if (keyForward) { forwardAge = TTimeIntervalMicroSeconds32(forwardAge + 1); if (forwardAge> keyTimeoutTicks) keyForward = EFalse; }
+                                    if (keyBackward) { backwardAge = TTimeIntervalMicroSeconds32(backwardAge + 1); if (backwardAge> keyTimeoutTicks) keyBackward = EFalse; }
                                     if (keyLeft || keyRight)
                                         {
                                         TReal s = keyLeft ? turnSin : -turnSin;

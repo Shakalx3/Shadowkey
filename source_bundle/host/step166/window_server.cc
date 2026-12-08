@@ -23,7 +23,7 @@ void Draw(CWindowGc* gc, const Layout& layout, bool pulse) {
   Fill(gc, {cx+42,cy-32,10,74}, 0x004b9b78);
   Fill(gc, {cx-52,cy+32,104,10}, 0x004b9b78);
   Fill(gc, {cx-24,cy-10,48,8}, pulse ? 0x00e7c56b : 0x008fa6c7);
-  Fill(gc,, {cx-24,cy+2,48,8}, 0x008fa6c7);
+  Fill(gc, {cx-24,cy+2,48,8}, 0x008fa6c7);
   Fill(gc, layout.exit, 0x00b94f5d);
   Fill(gc, {layout.exit.x+layout.exit.width/2-2,layout.exit.y+8,4,layout.exit.height-16}, 0x00ffffff);
 }

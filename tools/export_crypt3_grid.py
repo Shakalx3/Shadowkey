@@ -19,7 +19,7 @@ def decode(path: pathlib.Path) -> bytes:
     if len(blob) < 6:
         raise ValueError(f"{path.name}: too short")
     declared = struct.unpack_from("<I", blob)[0]
-    if blob[4:6] != b"\\x78\\x9c":
+    if blob[4:6] != b"\x78\x9c":
         raise ValueError(f"{path.name}: unexpected zlib signature {blob[4:6].hex()}")
     raw = zlib.decompress(blob[4:])
     if len(raw) != declared:
@@ -33,7 +33,7 @@ def write_bmp(path: pathlib.Path, width: int, height: int, rgb: list[tuple[int,i
     for y in range(height - 1, -1, -1):
         for r, g, b in rgb[y * width:(y + 1) * width]:
             rows.extend((b & 255, g & 255, r & 255))
-        rows.extend(b"\\0" * ((4 - (width * 3) % 4) % 4))
+        rows.extend(b"\0" * ((4 - (width * 3) % 4) % 4))
     offset = 14 + 40
     size = offset + len(rows)
     header = struct.pack("<2sIHHI", b"BM", size, 0, 0, offset)

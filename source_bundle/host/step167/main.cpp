@@ -1,6 +1,8 @@
 #include <e32base.h>
 #include <w32std.h>
 #include <e32keys.h>
+#include <fbs.h>
+#include <gdi.h>
 #include <EGL/egl.h>
 #include <GLES/gl.h>
 #include "goblin_model_data.h"
@@ -214,13 +216,20 @@ static TInt RunViewer()
                 group.SetOrdinalPosition(0);
                 group.EnableReceiptOfFocus(ETrue);
                 window.SetExtent(TPoint(0,0),size);
-                window.SetBackgroundColor(TRgb(8,12,20));
+                // Show a visible red Window Server screen before touching EGL.
+                // If the phone remains completely blank, failure is before this point.
+                window.SetBackgroundColor(TRgb(180,0,0));
                 window.SetVisible(ETrue);
                 window.Activate();
+                window.Invalidate();
+                session.Flush();
                 TGoblinGLES gpu;
                 error=gpu.Create(window,size.iWidth,size.iHeight);
                 if(error==KErrNone)
                     {
+                    window.SetBackgroundColor(TRgb(8,12,20));
+                    window.Invalidate();
+                    session.Flush();
                     RTimer timer;
                     error=timer.CreateLocal();
                     if(error==KErrNone)
@@ -257,12 +266,38 @@ static TInt RunViewer()
                         }
                     gpu.Close();
                     }
+                else
+                    {
+                    // Keep the diagnostic screen alive after EGL failure.
+                    // Back/Exit dismisses it; the process no longer vanishes silently.
+                    TRequestStatus diagnosticStatus;
+                    session.EventReady(&diagnosticStatus);
+                    TBool dismiss=EFalse;
+                    while(!dismiss)
+                        {
+                        User::WaitForRequest(diagnosticStatus);
+                        if(diagnosticStatus==KErrNone)
+                            {
+                            TWsEvent diagnosticEvent;
+                            session.GetEvent(diagnosticEvent);
+                            if(diagnosticEvent.Type()==EEventKey)
+                                {
+                                TInt key=diagnosticEvent.Key()->iCode;
+                                if(key==EKeyEscape||key==EKeyBackspace||key==EKeyEnter||key==EKeyDevice3)
+                                    dismiss=ETrue;
+                                }
+                            session.EventReady(&diagnosticStatus);
+                            }
+                        else dismiss=ETrue;
+                        }
+                    }
                 window.Close();
                 }
             group.Close();
             }
         }
     }
+    RFbsSession::Disconnect();
     session.Close();
     delete cleanup;
     return error;

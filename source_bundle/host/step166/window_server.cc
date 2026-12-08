@@ -46,7 +46,6 @@ TInt RunWindow(RWsSession& session, CWsScreenDevice& screen, CWindowGc& gc) {
   Model model;
   group.SetOrdinalPosition(0);
   group.EnableReceiptOfFocus(ETrue);
-  group.SetAcceptsFocus(ETrue);
   window.SetExtent(TPoint(0,0),size);
   window.SetVisible(ETrue);
   window.Activate();

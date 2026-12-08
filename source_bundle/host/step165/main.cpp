@@ -423,7 +423,7 @@ static TInt RunViewer()
                                                   sinYaw, cosYaw, animationFrame);
                                 window.Invalidate(full);
                                 session.Flush();
-                                timer.After(timerStatus, 150000);
+                                timer.After(timerStatus, 33333);
                                 }
                             }
                         timer.Cancel();

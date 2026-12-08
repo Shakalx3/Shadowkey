@@ -33,14 +33,15 @@ def read_model(data, idx_data, slot):
         raise ValueError(f"slot {slot}: zero geometry frames")
 
     p = 14
-    # Wolf record layout: animation poses first, then component-plane XYZ,
-    # separate big-endian U/V tables, and two independent little-endian
-    # triangle index streams. Keep the first pose and original modulo mapping.
+    # Use the same vertex representation as the working bottle/barrel/tree
+    # exporter: each vertex is one interleaved signed XYZ triplet. The wolf
+    # stores multiple animation poses; export pose zero and skip the remaining
+    # coordinate payload before reading the shared UV/index tables.
     coords = struct.unpack_from("<" + "h" * coord_count, record, p)
     p += coord_count * 2 * geometry_frames
     vertices = [
-        (coords[i], coords[i + vertex_count], coords[i + 2 * vertex_count])
-        for i in range(vertex_count)
+        (coords[i], coords[i + 1], coords[i + 2])
+        for i in range(0, coord_count, 3)
     ]
 
     uv_u = struct.unpack_from(">" + "H" * uv_count, record, p)
@@ -65,6 +66,9 @@ def read_model(data, idx_data, slot):
         for corner_no in range(3):
             corner = face_no * 3 + corner_no
             raw_vertex_index = vertex_indices[corner]
+            # Position references are stored in three component domains.
+            # Fold the component-plane reference back to the shared vertex
+            # number, while retaining the original triangle-corner order.
             vertex_index = raw_vertex_index % vertex_count
             uv_index = uv_indices[corner]
             if uv_index >= uv_count:
@@ -146,7 +150,7 @@ def main():
         "texture_frames": model["texture_frame_count"],
         "uv_raw_range_u_v": model["uv_raw_range"],
         "transparent_pixels_first_frame": model["transparent_pixels"],
-        "format": "wolf: component-plane XYZ; separate big-endian U/V tables; independent little-endian vertex/UV streams; vertex index modulo vertex_count; texture disabled"
+        "format": "wolf: interleaved XYZ pose 0; separate big-endian U/V tables; independent little-endian vertex/UV streams; vertex index modulo vertex_count; texture disabled"
     } for model in models]
     (out / "model_manifest.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(json.dumps(report, indent=2))

@@ -48,7 +48,7 @@ jobs:
           test -s source_bundle/host/step166/level_data.h
           # Crypt2 is the compact second-dungeon compatibility probe. Export it
           # independently to verify the shared grid/texture resource layout.
-          python3 tools/export_native_crypt3_level.py --map Crypt2 "$ZONE" /tmp/crypt2_level_data.h
+          python3 tools/export_native_crypt3_level.py --map crypt2 "$ZONE" /tmp/crypt2_level_data.h
           test -s /tmp/crypt2_level_data.h
 
       - name: Configure and compile ARMv5 E32 application

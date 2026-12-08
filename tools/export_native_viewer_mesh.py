@@ -34,27 +34,42 @@ def read_model(data, idx_data, slot):
         raise ValueError(f"slot {slot}: zero geometry frames")
 
     p = 14
-    # Preserve the original wolf geometry decoder from the first working
-    # wolf build: interleaved XYZ vertices and one (A,B,C,UA,UB,UC)
-    # record per triangle. Do not split position indices into two streams,
-    # duplicate triangles, or apply modulo remapping.
     coords = struct.unpack_from("<" + "h" * coord_count, record, p)
+    # The record stores all animation poses before its UV/index tables.
     p += coord_count * 2 * geometry_frames
     vertices = [coords[i:i + 3] for i in range(0, coord_count, 3)]
 
-    # Keep the proven component-table texture decoding, but attach UV values
-    # by triangle-corner order. Position topology remains exactly as in the
-    # first wolf build.
-    uv_a = struct.unpack_from(">" + "H" * (uv_count * 2), record, p)
-    p += uv_count * 4
-    uv_b = struct.unpack_from(">" + "H" * (uv_count * 2), record, p)
-    p += uv_count * 4
+    # Shadowkey stores two separate big-endian UV component tables,
+    # followed by two independent little-endian index streams:
+    # stream A = vertex indices, stream B = UV indices.
+    # Do not reinterpret these as packed UV words or split six-index rows.
+    uv_u = struct.unpack_from(">" + "H" * uv_count, record, p)
+    p += uv_count * 2
+    uv_v = struct.unpack_from(">" + "H" * uv_count, record, p)
+    p += uv_count * 2
 
-    raw_faces = [
-        struct.unpack_from("<6H", record, p + face_no * 12)
-        for face_no in range(triangle_count)
-    ]
-    p += triangle_count * 12
+    vertex_indices = struct.unpack_from("<" + "H" * (triangle_count * 3), record, p)
+    p += triangle_count * 3 * 2
+    uv_indices = struct.unpack_from("<" + "H" * (triangle_count * 3), record, p)
+    p += triangle_count * 3 * 2
+
+    faces = []
+    for face_no in range(triangle_count):
+        corners = []
+        for corner_no in range(3):
+            corner = face_no * 3 + corner_no
+            vertex_index = vertex_indices[corner]
+            uv_index = uv_indices[corner]
+            if vertex_index >= vertex_count:
+                raise ValueError(
+                    f"slot {slot}: vertex index {vertex_index} outside {vertex_count}"
+                )
+            if uv_index >= uv_count:
+                raise ValueError(
+                    f"slot {slot}: UV index {uv_index} outside {uv_count}"
+                )
+            corners.extend((vertex_index, uv_u[uv_index], uv_v[uv_index]))
+        faces.append(corners)
 
     texture_type, width, height = struct.unpack_from("<3H", record, p)
     p += 6
@@ -67,19 +82,17 @@ def read_model(data, idx_data, slot):
         raise ValueError(f"slot {slot}: texture words are not RGB444")
 
     faces = []
-    for face_no, (a, b, c, _ua, _ub, _uc) in enumerate(raw_faces):
-        if max(a, b, c) >= vertex_count:
-            raise ValueError(
-                f"slot {slot}: face {face_no} has invalid vertex index "
-                f"({a}, {b}, {c}) for {vertex_count} vertices"
-            )
-        corners = []
-        for corner_no, vertex_index in enumerate((a, b, c)):
-            corner = face_no * 3 + corner_no
-            if corner >= len(uv_a) or corner >= len(uv_b):
-                raise ValueError(f"slot {slot}: UV corner {corner} outside component arrays")
-            corners.extend((vertex_index, uv_a[corner], uv_b[corner]))
-        faces.append(corners)
+    for stream_name, component in (("A", 0), ("B", 1)):
+        for face_no, raw in enumerate(raw_faces):
+            tri = raw[component * 3:component * 3 + 3]
+            corners = []
+            for corner_no, raw_index in enumerate(tri):
+                corner = face_no * 3 + corner_no
+                if corner >= len(uv_a) or corner >= len(uv_b):
+                    raise ValueError(f"slot {slot}: UV corner {corner} outside component arrays")
+                vertex_index = raw_index % vertex_count
+                corners.extend((vertex_index, uv_a[corner], uv_b[corner]))
+            faces.append(corners)
 
     if not faces:
         raise ValueError(f"slot {slot}: no triangles exported")
@@ -90,7 +103,7 @@ def read_model(data, idx_data, slot):
         "texture_type": texture_type, "width": width, "height": height,
         "pixels": pixels, "uv_max": [max(uv_u), max(uv_v)],
         "transparent_pixels": sum(1 for value in pixels if value == 0x0F0F),
-        "index_mapping": "big-endian U/V tables; little-endian stream A is a component-plane vertex reference reduced modulo vertex_count; stream B directly selects UV entry"
+        "index_mapping": "separate big-endian U/V tables; little-endian stream A selects vertex and stream B selects UV entry"
     }
 
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Export a compact walkability grid and a 64x64 Crypt3 wall texture for step166."""
+"""Export a compact walkability grid and 64x64 atlas crop for any compatible zone."""
 from __future__ import annotations
 import pathlib
 import struct
@@ -32,12 +32,15 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("zone", type=pathlib.Path)
     ap.add_argument("output", type=pathlib.Path)
+    ap.add_argument("--map", default="Crypt3", help="zone resource basename (default: Crypt3)")
     args = ap.parse_args()
     root = args.zone
+    zone_name = args.map
+    zone_bytes = zone_name.encode("ascii")
 
-    zmp = decode(root / "Crypt3.zmp")
-    if len(zmp) < 132 or zmp[:6] != b"Crypt3":
-        raise ValueError("invalid Crypt3.zmp header")
+    zmp = decode(root / f"{zone_name}.zmp")
+    if len(zmp) < 132 or zmp[:len(zone_bytes)] != zone_bytes:
+        raise ValueError(f"invalid {zone_name}.zmp header")
     width, height = struct.unpack_from("<HH", zmp, 128)
     if (width, height) != (GRID_W, GRID_H):
         raise ValueError(f"unexpected grid size {width}x{height}")
@@ -48,10 +51,10 @@ def main() -> None:
         field0 = struct.unpack_from("<H", zmp, 132 + i * 6)[0]
         walkable.append(1 if field0 == 0 else 0)
 
-    ztx = decode(root / "Crypt3.ztx")
-    palette = (root / "Crypt3.pal").read_bytes()
+    ztx = decode(root / f"{zone_name}.ztx")
+    palette = (root / f"{zone_name}.pal").read_bytes()
     if len(ztx) != 1 + 768 * 384 or len(palette) != 768:
-        raise ValueError("unexpected Crypt3 texture or palette size")
+        raise ValueError(f"unexpected {zone_name} texture or palette size")
     source = ztx[1:]
     # The first atlas strip is the stone-block wall material. It is a provisional
     # crop; exact per-cell material/UV selection is still being reverse engineered.
@@ -64,8 +67,8 @@ def main() -> None:
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open("w", encoding="ascii", newline="\n") as out:
-        out.write("// Generated from Crypt3.zmp and Crypt3.ztx; do not edit by hand.\n")
-        out.write("#ifndef SHADOWKEY_CRYPT3_LEVEL_DATA_H\n#define SHADOWKEY_CRYPT3_LEVEL_DATA_H\n\n")
+        out.write("// Generated from zone grid and texture resources; do not edit by hand.\n")
+        out.write("#ifndef SHADOWKEY_LEVEL_DATA_H\n#define SHADOWKEY_LEVEL_DATA_H\n\n")
         out.write("static const TInt KLevelWidth = 128;\n")
         out.write("static const TInt KLevelHeight = 128;\n")
         out.write("static const TInt KWallTextureWidth = 64;\n")
@@ -73,8 +76,8 @@ def main() -> None:
         write_array(out, "TUint8", "KLevelWalkable", walkable, 32)
         write_array(out, "TUint16", "KWallTexture", texture, 16)
         out.write("#endif\n")
-    print(f"Exported {sum(walkable)} walkable cells from 128x128 Crypt3 grid")
-    print(f"Exported {len(texture)} RGB565 texels from Crypt3 texture atlas")
+    print(f"Exported {sum(walkable)} walkable cells from 128x128 {zone_name} grid")
+    print(f"Exported {len(texture)} RGB565 texels from {zone_name} texture atlas")
     print("Starting position is fixed in the native viewer; movement collision uses field0 == 0.")
 
 if __name__ == "__main__":

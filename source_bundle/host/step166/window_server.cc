@@ -1,6 +1,6 @@
 #include "window_server.h"
 #include <w32std.h>
-#include "async_bridge.h"
+#include <e32keys.h>
 #include "model.h"
 
 namespace {
@@ -23,9 +23,16 @@ void Draw(CWindowGc* gc, const Layout& layout, bool pulse) {
   Fill(gc, {cx+42,cy-32,10,74}, 0x004b9b78);
   Fill(gc, {cx-52,cy+32,104,10}, 0x004b9b78);
   Fill(gc, {cx-24,cy-10,48,8}, pulse ? 0x00e7c56b : 0x008fa6c7);
-  Fill(gc, {cx-24,cy+2,48,8}, 0x008fa6c7);
+  Fill(gc,, {cx-24,cy+2,48,8}, 0x008fa6c7);
   Fill(gc, layout.exit, 0x00b94f5d);
   Fill(gc, {layout.exit.x+layout.exit.width/2-2,layout.exit.y+8,4,layout.exit.height-16}, 0x00ffffff);
+}
+bool IsExitKey(TInt key) {
+  return key == EKeyRightSoftkey || key == EKeyEscape ||
+         key == EKeyBackspace;
+}
+bool IsSelectKey(TInt key) {
+  return key == EKeyEnter || key == EKeyDevice3;
 }
 TInt RunWindow(RWsSession& session, CWsScreenDevice& screen, CWindowGc& gc) {
   const TSize size=screen.SizeInPixels();
@@ -38,34 +45,31 @@ TInt RunWindow(RWsSession& session, CWsScreenDevice& screen, CWindowGc& gc) {
   if(err!=KErrNone){group.Close();return err;}
   const Layout layout=shadowkey_gui::MakeLayout(size.iWidth,size.iHeight);
   Model model;
-  GuiAsync* async=GuiAsyncCreate();
-  if(!async){window.Close();group.Close();return KErrNoMemory;}
-  err=GuiAsyncOpen(async);
-  if(err!=KErrNone){GuiAsyncDestroy(async);window.Close();group.Close();return err;}
-  bool pulse=false;
   group.SetOrdinalPosition(0);
+  group.EnableReceiptOfFocus(ETrue);
   window.SetExtent(TPoint(0,0),size);
   window.SetVisible(ETrue);
   window.Activate();
+  window.SetFocus(ETrue);
   TRequestStatus events, redraws;
   session.EventReady(&events);
   session.RedrawReady(&redraws);
   window.Invalidate();
   session.Flush();
   while(model.running()) {
-    const int due=GuiAsyncDispatch(async);
-    if(due<0){err=due;break;}
-    if(due>0){pulse=true;window.Invalidate();}
-    if(due==0 && events==KRequestPending && redraws==KRequestPending) GuiAsyncPark(async);
+    if(events==KRequestPending && redraws==KRequestPending)
+      User::WaitForAnyRequest();
     if(events!=KRequestPending) {
       if(events.Int()!=KErrNone){err=events.Int();break;}
       TWsEvent event;
       session.GetEvent(event);
-      if(event.Handle()==2 && event.Type()==EEventPointer &&
-         event.Pointer()->iType==TPointerEvent::EButton1Down) {
-        const TPoint p=event.Pointer()->iPosition;
-        if(model.Tap(layout,p.iX,p.iY)){GuiAsyncCancel(async);window.Invalidate();}
-        else if(p.iY<layout.exit.y){pulse=false;GuiAsyncSchedule(async);window.Invalidate();}
+      if(event.Handle()==2 && event.Type()==EEventKey) {
+        const TInt key=event.Key()->iCode;
+        if(IsExitKey(key)) model.Exit();
+        else if(IsSelectKey(key)) {
+          model.Activate();
+          window.Invalidate();
+        }
       }
       if(model.running()) session.EventReady(&events);
     }
@@ -76,7 +80,7 @@ TInt RunWindow(RWsSession& session, CWsScreenDevice& screen, CWindowGc& gc) {
       if(redraw.Handle()==2) {
         window.BeginRedraw(redraw.Rect());
         gc.Activate(window);
-        Draw(&gc,layout,pulse);
+        Draw(&gc,layout,model.pulse());
         gc.Deactivate();
         window.EndRedraw();
       }
@@ -88,7 +92,6 @@ TInt RunWindow(RWsSession& session, CWsScreenDevice& screen, CWindowGc& gc) {
   session.RedrawReadyCancel();
   if(events==KRequestPending) User::WaitForRequest(events);
   if(redraws==KRequestPending) User::WaitForRequest(redraws);
-  GuiAsyncDestroy(async);
   window.Close(); group.Close(); session.Flush();
   return err;
 }

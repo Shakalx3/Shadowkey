@@ -193,7 +193,8 @@ static TBool FacesShareEdge(const TModelFace& a, const TModelFace& b,
     }
 
 static void DrawTexturedModel(CFbsBitmap& aBitmap, const TModelData& aModel,
-                               TInt aWidth, TInt aHeight)
+                               TInt aWidth, TInt aHeight,
+                               TReal aSinYaw, TReal aCosYaw)
     {
     if (aModel.vertexCount <= 0 || aModel.vertexCount > 2048 ||
         aModel.faceCount <= 0 || aModel.faceCount > 8192 ||
@@ -212,9 +213,8 @@ static void DrawTexturedModel(CFbsBitmap& aBitmap, const TModelData& aModel,
         return;
         }
 
-    // Fixed camera for the texture-validation stage. Interactive camera and
-    // movement controls are introduced only after the textured mesh is sound.
-    ProjectModel(aModel,projected,cx,cy,cz,scale,aWidth,aHeight,0.3428978,0.9393727);
+    // Rotate the model around its vertical axis; the caller advances yaw each frame.
+    ProjectModel(aModel,projected,cx,cy,cz,scale,aWidth,aHeight,aSinYaw,aCosYaw);
     aBitmap.LockHeap(ETrue);
     TUint16* pixels=reinterpret_cast<TUint16*>(aBitmap.DataAddress());
     if (!pixels)
@@ -351,7 +351,8 @@ static TInt RunViewer()
                     if (error == KErrNone)
                         {
                         DrawTexturedModel(frame, KModels[0],
-                                          size.iWidth, size.iHeight);
+                                          size.iWidth, size.iHeight,
+                                          sinYaw, cosYaw);
                         window.Invalidate(full);
                         session.Flush();
                         }
@@ -399,8 +400,20 @@ static TInt RunViewer()
                                 {
                                 // Incremental rotation avoids expensive trig calls
                                 // on the N95; renormalize periodically to limit drift.
+                                TReal nextSin = sinYaw*stepCos + cosYaw*stepSin;
+                                TReal nextCos = cosYaw*stepCos - sinYaw*stepSin;
+                                sinYaw = nextSin;
+                                cosYaw = nextCos;
+                                if ((++rotationFrames & 127) == 0)
+                                    {
+                                    TReal norm2 = sinYaw*sinYaw + cosYaw*cosYaw;
+                                    TReal correction = 0.5*(3.0-norm2);
+                                    sinYaw *= correction;
+                                    cosYaw *= correction;
+                                    }
                                 DrawTexturedModel(frame, KModels[0],
-                                                  size.iWidth, size.iHeight);
+                                                  size.iWidth, size.iHeight,
+                                                  sinYaw, cosYaw);
                                 window.Invalidate(full);
                                 session.Flush();
                                 timer.After(timerStatus, 150000);

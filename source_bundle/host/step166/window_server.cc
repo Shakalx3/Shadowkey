@@ -13,17 +13,18 @@ void Fill(CWindowGc* gc, const Rect& r, TUint color) {
   gc->SetBrushColor(TRgb(color));
   gc->DrawRect(NativeRect(r));
 }
-void Draw(CWindowGc* gc, const Layout& layout, bool pulse) {
+TUint SegmentColor(bool active) {
+  return active ? 0x00e7c56b : 0x004b9b78;
+}
+void Draw(CWindowGc* gc, const Layout& layout, const Model& model) {
   gc->SetPenStyle(CGraphicsContext::ENullPen);
   gc->SetBrushStyle(CGraphicsContext::ESolidBrush);
   Fill(gc, {0,0,layout.width,layout.height}, 0x00151b28);
-  const int cx=layout.width/2, cy=layout.height/2;
-  Fill(gc, {cx-52,cy-42,104,10}, 0x004b9b78);
-  Fill(gc, {cx-52,cy-32,10,74}, 0x004b9b78);
-  Fill(gc, {cx+42,cy-32,10,74}, 0x004b9b78);
-  Fill(gc, {cx-52,cy+32,104,10}, 0x004b9b78);
-  Fill(gc, {cx-24,cy-10,48,8}, pulse ? 0x00e7c56b : 0x008fa6c7);
-  Fill(gc, {cx-24,cy+2,48,8}, 0x008fa6c7);
+  Fill(gc, layout.up, SegmentColor(model.up()));
+  Fill(gc, layout.down, SegmentColor(model.down()));
+  Fill(gc, layout.left, SegmentColor(model.left()));
+  Fill(gc, layout.right, SegmentColor(model.right()));
+  Fill(gc, layout.center, model.center() ? 0x00f2f2f2 : 0x008fa6c7);
   Fill(gc, layout.exit, 0x00b94f5d);
   Fill(gc, {layout.exit.x+layout.exit.width/2-2,layout.exit.y+8,4,layout.exit.height-16}, 0x00ffffff);
 }
@@ -32,6 +33,15 @@ bool IsExitKey(TInt key) {
 }
 bool IsSelectKey(TInt key) {
   return key == EKeyEnter || key == EKeyDevice3;
+}
+bool HandleDirection(TInt key, Model& model) {
+  switch(key) {
+    case EKeyUpArrow: model.PressUp(); return true;
+    case EKeyDownArrow: model.PressDown(); return true;
+    case EKeyLeftArrow: model.PressLeft(); return true;
+    case EKeyRightArrow: model.PressRight(); return true;
+    default: return false;
+  }
 }
 TInt RunWindow(RWsSession& session, CWsScreenDevice& screen, CWindowGc& gc) {
   const TSize size=screen.SizeInPixels();
@@ -64,10 +74,9 @@ TInt RunWindow(RWsSession& session, CWsScreenDevice& screen, CWindowGc& gc) {
       if(event.Type()==EEventKey) {
         const TInt key=event.Key()->iCode;
         if(IsExitKey(key)) model.Exit();
-        else if(IsSelectKey(key)) {
-          model.Activate();
-          window.Invalidate();
-        }
+        else if(IsSelectKey(key)) model.Activate();
+        else HandleDirection(key,model);
+        if(model.running()) window.Invalidate();
       }
       if(model.running()) session.EventReady(&events);
     }
@@ -78,7 +87,7 @@ TInt RunWindow(RWsSession& session, CWsScreenDevice& screen, CWindowGc& gc) {
       if(redraw.Handle()==2) {
         window.BeginRedraw(redraw.Rect());
         gc.Activate(window);
-        Draw(&gc,layout,model.pulse());
+        Draw(&gc,layout,model);
         gc.Deactivate();
         window.EndRedraw();
       }

@@ -95,65 +95,6 @@ static TInt WrapTextureCoordinate(TInt aCoordinate, TInt aSize)
     return result;
     }
 
-static void RasterTriangle(TUint16* aPixels, TInt aStridePixels,
-                           TInt aWidth, TInt aHeight,
-                           const TProjectedPoint& p0,
-                           const TProjectedPoint& p1,
-                           const TProjectedPoint& p2,
-                           TReal u0, TReal v0, TReal u1, TReal v1,
-                           TReal u2, TReal v2, TReal* aDepthBuffer,
-                           const TModelData& aModel)
-    {
-    TInt minX = ClampInt(Min(Min(p0.iPoint.iX, p1.iPoint.iX), p2.iPoint.iX), 0, aWidth - 1);
-    TInt maxX = ClampInt(Max(Max(p0.iPoint.iX, p1.iPoint.iX), p2.iPoint.iX), 0, aWidth - 1);
-    TInt minY = ClampInt(Min(Min(p0.iPoint.iY, p1.iPoint.iY), p2.iPoint.iY), 0, aHeight - 1);
-    TInt maxY = ClampInt(Max(Max(p0.iPoint.iY, p1.iPoint.iY), p2.iPoint.iY), 0, aHeight - 1);
-    TReal x0 = p0.iPoint.iX, y0 = p0.iPoint.iY;
-    TReal x1 = p1.iPoint.iX, y1 = p1.iPoint.iY;
-    TReal x2 = p2.iPoint.iX, y2 = p2.iPoint.iY;
-    TReal denom = (y1-y2)*(x0-x2) + (x2-x1)*(y0-y2);
-    if (denom > -0.0001 && denom < 0.0001) return;
-    TReal inv = 1.0 / denom;
-    for (TInt y = minY; y <= maxY; ++y)
-        {
-        for (TInt x = minX; x <= maxX; ++x)
-            {
-            TReal px = x + 0.5, py = y + 0.5;
-            TReal w0 = ((y1-y2)*(px-x2) + (x2-x1)*(py-y2)) * inv;
-            TReal w1 = ((y2-y0)*(px-x2) + (x0-x2)*(py-y2)) * inv;
-            TReal w2 = 1.0 - w0 - w1;
-            if (w0 < 0.0 || w1 < 0.0 || w2 < 0.0) continue;
-            // Perspective-correct interpolation is required because the wolf
-            // mesh has substantial depth variation.
-            TReal invDepth = w0*p0.iInvDepth + w1*p1.iInvDepth + w2*p2.iInvDepth;
-            TInt depthIndex = y * aWidth + x;
-            if (invDepth <= aDepthBuffer[depthIndex]) continue;
-
-            // UV components are unsigned 8.8 fixed-point texel coordinates.
-            // Divide the interpolated (UV / Z) values by interpolated (1 / Z).
-            TReal u = (w0*u0*p0.iInvDepth + w1*u1*p1.iInvDepth +
-                       w2*u2*p2.iInvDepth) / invDepth;
-            TReal v = (w0*v0*p0.iInvDepth + w1*v1*p1.iInvDepth +
-                       w2*v2*p2.iInvDepth) / invDepth;
-            // Match the successful bottle/barrel/tree viewer: UV component
-            // values are normalized by their model-specific maxima.
-            TReal maxU = (aModel.uvMaxU > 0 ? aModel.uvMaxU : 1);
-            TReal maxV = (aModel.uvMaxV > 0 ? aModel.uvMaxV : 1);
-            TInt tx = ClampInt((TInt)(u / maxU * (aModel.textureWidth - 1)),
-                               0, aModel.textureWidth - 1);
-            TInt ty = ClampInt((TInt)(v / maxV * (aModel.textureHeight - 1)),
-                               0, aModel.textureHeight - 1);
-            TUint16 source = aModel.texture[ty * aModel.textureWidth + tx];
-            // Transparent texels must not write depth: the surface behind them
-            // remains visible, matching the original texture-key behavior.
-            if (source == 0x0F0F) continue;
-            aDepthBuffer[depthIndex] = invDepth;
-            // Embedded texels are packed RGB444; expand to the EColor64K framebuffer.
-            aPixels[y * aStridePixels + x] = Convert444To565(source);
-            }
-        }
-    }
-
 static void DrawWireLine(TUint16* aPixels, TInt aStride, TInt aWidth, TInt aHeight,
                            TInt x0, TInt y0, TInt x1, TInt y1)
     {

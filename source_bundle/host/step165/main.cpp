@@ -5,7 +5,7 @@
 #include <w32std.h>
 #include "model_data.h"
 
-// Single-model wolf viewer; this stage validates RGB444 texture mapping.
+// Single-model goblin NPC viewer; this stage validates the extraction/rendering pipeline.
 
 struct TProjectedPoint
     {
@@ -54,7 +54,7 @@ static void ProjectModel(const TModelData& aModel, TProjectedPoint* aOut,
         TReal x = (aModel.vertices[i].x / 256.0 - aCX) * aScale;
         TReal y = (aModel.vertices[i].y / 256.0 - aCY) * aScale;
         TReal z = (aModel.vertices[i].z / 256.0 - aCZ) * aScale;
-        // Rotate the wolf around its vertical axis before applying the camera angle.
+        // Rotate the model around its vertical axis before applying the camera angle.
         TReal modelX = x * aCosYaw + z * aSinYaw;
         TReal modelZ = -x * aSinYaw + z * aCosYaw;
         TReal rx = modelX * 0.8660254 + modelZ * 0.5;
@@ -345,7 +345,7 @@ static TInt RunViewer()
                     const TReal stepCos = 0.9986295;
                     TInt rotationFrames = 0;
 
-                    // This build contains only the wolf mesh; filled texturing is under test.
+                    // This build contains only the goblin NPC mesh; the extraction and texture pipeline are under test.
                     CFbsBitmap frame;
                     error = frame.Create(size, EColor64K);
                     if (error == KErrNone)

@@ -61,7 +61,7 @@ TInt RunWindow(RWsSession& session, CWsScreenDevice& screen, CWindowGc& gc) {
       if(events.Int()!=KErrNone){err=events.Int();break;}
       TWsEvent event;
       session.GetEvent(event);
-      if(event.Handle()==2 && event.Type()==EEventKey) {
+      if(event.Type()==EEventKey) {
         const TInt key=event.Key()->iCode;
         if(IsExitKey(key)) model.Exit();
         else if(IsSelectKey(key)) {

@@ -140,3 +140,17 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - Playback currently advances one source pose per 150 ms tick (~6.7 FPS); source timing and whether all 100 frames form a single loop remain unverified. Device test is required.
 - Commits: exporter `3b89a70f58b2f809578c544684e8b6dedd3a3118`; viewer `1fb07e11889d96c48f8cae912da1616d99fba357`.
 - Build/release status: pending.
+
+
+## 2026-12-08 — Goblin embedded-pose animation prototype built
+
+- Viewer source commit: `1fb07e11889d96c48f8cae912da1616d99fba357`.
+- Exporter commit: `3b89a70f58b2f809578c544684e8b6dedd3a3118`.
+- The exporter now preserves all 100 geometry pose blocks for goblin slot 61 (128 vertices per pose); the viewer advances through those poses on its 150 ms timer while retaining the validated textured triangle renderer and yaw rotation.
+- GitHub Actions run `48041319289` completed with conclusion **success**. Both `build-e32` and `package-sis` jobs succeeded.
+- Verified release: https://github.com/Shakalx3/Shadowkey/releases/tag/shadowkey-step165-sis-48041319289
+- Verified installer: `Shadowkey3DViewer-48041319289.sis` (85,088 bytes).
+- Direct download: https://github.com/Shakalx3/Shadowkey/releases/download/shadowkey-step165-sis-48041319289/Shadowkey3DViewer-48041319289.sis
+- SHA-256: `6303caea4d8b2833ebda848562ef82b4ba9ba3fe5f75562a152187498e13a73c`.
+- Build and publication are verified. The on-device animation result is **not yet tested**. The assumed single 100-pose loop and 150 ms source timing remain hypotheses.
+- Next: install on the Nokia N95 and inspect whether the goblin visibly animates correctly, whether the sequence loops cleanly, and whether playback speed is acceptable. Then determine whether the 100 poses contain one clip or multiple clips and identify their timing.

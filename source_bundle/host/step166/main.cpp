@@ -15,9 +15,16 @@ static TBool IsWalkable(TReal aX, TReal aY)
 
 static TUint16 Shade565(TUint16 aPixel, TInt aNumerator, TInt aDenominator)
     {
-    TInt r = ((aPixel >> 11) & 31) * aNumerator / aDenominator;
-    TInt g = ((aPixel >> 5) & 63) * aNumerator / aDenominator;
-    TInt b = (aPixel & 31) * aNumerator / aDenominator;
+    // All current shade factors are 2/4, 3/4 or 4/4. Avoid integer
+    // division in the inner pixel loop on the ARMv5 soft-float target.
+    TInt r = ((aPixel >> 11) & 31);
+    TInt g = ((aPixel >> 5) & 63);
+    TInt b = (aPixel & 31);
+    if (aNumerator == 2) { r >>= 1; g >>= 1; b >>= 1; }
+    else if (aNumerator == 3)
+        {
+        r = (r * 3) >> 2; g = (g * 3) >> 2; b = (b * 3) >> 2;
+        }
     return (TUint16)((r << 11) | (g << 5) | b);
     }
 
@@ -50,30 +57,39 @@ static void RenderLevel(CFbsBitmap& aBitmap, TReal aPosX, TReal aPosY,
     // and UVs are being reconstructed from ZCP.
     TReal ray0X = aDirX - planeX, ray0Y = aDirY - planeY;
     TReal ray1X = aDirX + planeX, ray1Y = aDirY + planeY;
-    for (TInt y = 0; y < height; ++y)
+    // Half-resolution plane casting: one texture sample fills a 2x2 block.
+    // The original N95 CPU has no hardware floating-point unit; per-pixel
+    // floating-point floor/UV work at full screen resolution was too costly.
+    for (TInt y = 0; y < height; y += 2)
         {
         TInt rowOffset = y - horizon;
         if (rowOffset == 0) continue;
         TInt absRow = (rowOffset < 0 ? -rowOffset : rowOffset);
         TReal rowDistance = (0.5 * height) / absRow;
-        TReal stepX = rowDistance * (ray1X - ray0X) / width;
-        TReal stepY = rowDistance * (ray1Y - ray0Y) / width;
+        TReal stepX = rowDistance * (ray1X - ray0X) * 2.0 / width;
+        TReal stepY = rowDistance * (ray1Y - ray0Y) * 2.0 / width;
         TReal floorX = aPosX + rowDistance * ray0X;
         TReal floorY = aPosY + rowDistance * ray0Y;
         TInt shadeNum = (rowOffset < 0 ? 2 : 3);
-        for (TInt x = 0; x < width; ++x)
+        TUint16* row0 = pixels + y * stride;
+        TUint16* row1 = (y + 1 < height) ? row0 + stride : row0;
+        for (TInt x = 0; x < width; x += 2)
             {
             TInt cellX = (TInt)floorX;
             TInt cellY = (TInt)floorY;
             TInt texX = ((TInt)(KWallTextureWidth * (floorX - cellX))) & (KWallTextureWidth - 1);
             TInt texY = ((TInt)(KWallTextureHeight * (floorY - cellY))) & (KWallTextureHeight - 1);
-            TUint16 texel = KWallTexture[texY * KWallTextureWidth + texX];
-            pixels[y * stride + x] = Shade565(texel, shadeNum, 4);
+            TUint16 color = Shade565(KWallTexture[texY * KWallTextureWidth + texX], shadeNum, 4);
+            row0[x] = color;
+            if (x + 1 < width) row0[x + 1] = color;
+            row1[x] = color;
+            if (x + 1 < width) row1[x + 1] = color;
             floorX += stepX;
             floorY += stepY;
             }
         }
-    for (TInt x = 0; x < width; ++x)
+    // Cast one wall ray per two screen columns and duplicate its column.
+    for (TInt x = 0; x < width; x += 2)
         {
         TReal cameraX = 2.0 * x / width - 1.0;
         TReal rayDirX = aDirX + planeX * cameraX;
@@ -110,7 +126,9 @@ static void RenderLevel(CFbsBitmap& aBitmap, TReal aPosX, TReal aPosY,
             {
             TInt texY = ((y - (horizon - lineHeight / 2)) * KWallTextureHeight) / lineHeight;
             texY = Max(0, Min(KWallTextureHeight - 1, texY));
-            pixels[y * stride + x] = Shade565(KWallTexture[texY * KWallTextureWidth + texX], shadeNum, 4);
+            TUint16 color = Shade565(KWallTexture[texY * KWallTextureWidth + texX], shadeNum, 4);
+            pixels[y * stride + x] = color;
+            if (x + 1 < width) pixels[y * stride + x + 1] = color;
             }
         }
     aBitmap.UnlockHeap(ETrue);

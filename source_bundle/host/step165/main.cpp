@@ -346,8 +346,8 @@ static TInt RunViewer()
                     // around the vertical axis at roughly one full turn per 20 s.
                     TReal sinYaw = 0.3428978;
                     TReal cosYaw = 0.9393727;
-                    const TReal stepSin = 0.05233596;
-                    const TReal stepCos = 0.9986295;
+                    const TReal stepSin = 0.011635;
+                    const TReal stepCos = 0.9999323;
                     TInt rotationFrames = 0;
                     TInt animationFrame = 0;
 
@@ -374,7 +374,7 @@ static TInt RunViewer()
                         TRequestStatus timerStatus;
                         session.EventReady(&eventStatus);
                         session.RedrawReady(&redrawStatus);
-                        timer.After(timerStatus, 150000);
+                        timer.After(timerStatus, 33333);
 
                         while (running)
                             {

@@ -226,16 +226,15 @@ static TInt RunViewer()
                 window.SetBackgroundColor(TRgb(180,0,0));
                 window.SetVisible(ETrue);
                 window.Activate();
+                window.BeginRedraw(TRect(TPoint(0,0),size));
                 gc.Activate(window);
                 gc.SetBrushStyle(CGraphicsContext::ESolidBrush);
                 gc.SetBrushColor(TRgb(180,0,0));
-                gc.Clear(TRect(TPoint(0,0),size));
+                gc.Clear();
                 gc.SetBrushStyle(CGraphicsContext::ENullBrush);
                 gc.SetPenColor(TRgb(255,255,255));
-                gc.UseFont(NULL);
                 gc.DrawText(_L("SHADOWKEY GLES START"),TPoint(8,24));
                 gc.Deactivate();
-                window.BeginRedraw();
                 window.EndRedraw();
                 session.Flush();
                 TGoblinGLES gpu;

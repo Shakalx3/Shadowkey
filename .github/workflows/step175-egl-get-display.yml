@@ -46,11 +46,30 @@ jobs:
           set -euo pipefail
           sudo apt-get update
           sudo apt-get install -y ninja-build
+          mkdir -p stage/proxy
+          gh release download v0.3.0 --repo hpnkv/symbian-platform \
+            --pattern symbian_platform-0.3.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl --dir downloads
+          python3 -m pip install downloads/symbian_platform-0.3.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl
+          printf 'EXPORTS\neglGetDisplay @ 14 NONAME\n' > stage/libgles_cm.def
+          export PATH="$PWD/modern/bin:$PATH"
+          python3 - <<'PY'
+          from pathlib import Path
+          from symbian.sdk import build_import_proxy
+          report = build_import_proxy(
+              Path("stage/libgles_cm.def"),
+              ["eglGetDisplay"],
+              "libgles_cm.dll",
+              Path("stage/proxy"),
+          )
+          print("Generated and verified import proxy:", report["artifact"])
+          print("Proxy contract:", report["proxy"])
+          PY
           cmake -S source_bundle/host/step175 -B build/step175 -G Ninja \
             -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN_FILE" \
             -DSYMBIAN_SDK_PREFIX="$MODERN_ROOT" \
             -DSYMBIAN_TARGET_ARCH=armv5t \
             -DSYMBIAN_RUNTIME_LEGACY_EKA2=ON \
+            -DSTEP175_PROXY="$GITHUB_WORKSPACE/stage/proxy/libgles_cm.dso" \
             -DCMAKE_BUILD_TYPE=Release
           cmake --build build/step175 --target ShadowkeyStep175EGLGetDisplay_e32 --parallel 2
           exe=$(find build/step175 -type f -name ShadowkeyStep175EGLGetDisplay.exe -print -quit)

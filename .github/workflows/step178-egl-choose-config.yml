@@ -1,11 +1,11 @@
-name: Shadowkey Step178 EGL config, window surface and context test — ARMv5 SIS
+name: Shadowkey Step178 isolated EGL config selection test — ARMv5 SIS
 # Re-run after transient GitHub release API rate limiting.
 
 on:
   push:
     branches: [main]
     paths:
-      - ".github/workflows/step178-egl-surface-context.yml"
+      - ".github/workflows/step178-egl-choose-config.yml"
       - "source_bundle/host/step178/**"
   workflow_dispatch:
 
@@ -168,7 +168,7 @@ jobs:
           $tag = "shadowkey-step178-sis-$env:GITHUB_RUN_ID"
           $versionedSis = "stage/ShadowkeyStep178EGLChooseConfig-$env:GITHUB_RUN_ID.sis"
           $hash = (Get-FileHash $versionedSis -Algorithm SHA256).Hash
-          gh release create $tag $versionedSis --repo $env:GITHUB_REPOSITORY --title "Shadowkey Step178 EGL config, window surface and context test SIS" --notes "Install on Nokia N95 / S60 3rd Edition FP1. This isolates eglChooseConfig: the center key runs the already device-confirmed eglGetDisplay and eglInitialize, then eglChooseConfig. No window surface or context call is made. Green means a config was returned; red means display/init failed; orange means config selection failed. SHA256: $hash"
+          gh release create $tag $versionedSis --repo $env:GITHUB_REPOSITORY --title "Shadowkey Step178 isolated EGL config selection test SIS" --notes "Install on Nokia N95 / S60 3rd Edition FP1. This isolates eglChooseConfig: the center key runs the already device-confirmed eglGetDisplay and eglInitialize, then eglChooseConfig. No window surface or context call is made. Green means a config was returned; red means display/init failed; orange means config selection failed. SHA256: $hash"
           if ($LASTEXITCODE -ne 0) { throw "GitHub release publication failed" }
       - name: Publish SIS and build logs as workflow artifact
         if: always()

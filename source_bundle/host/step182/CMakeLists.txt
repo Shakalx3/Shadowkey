@@ -19,7 +19,7 @@ target_include_directories(ShadowkeyStep182ConeEGL SYSTEM PRIVATE
 target_link_libraries(ShadowkeyStep182ConeEGL PRIVATE
     Symbian::WindowServer
     Symbian::Gdi
-    "${SYMBIAN_SDK_PREFIX}/proxies/eikcore/eikcore.dso"
-    "${SYMBIAN_SDK_PREFIX}/proxies/apparc/apparc.dso"
+    "${S60_SDK_INCLUDE_ROOT}/../release/armv5/lib/eikcore.dso"
+    "${S60_SDK_INCLUDE_ROOT}/../release/armv5/lib/apparc.dso"
     "${STEP182_PROXY}")
 symbian_publish_executable(ShadowkeyStep182ConeEGL UID3 0xE000BF01)

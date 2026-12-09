@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - ".github/workflows/step172-get-display.yml"
+      - ".github/workflows/step172-deferred-get-display.yml"
       - "source_bundle/host/step172/**"
   workflow_dispatch:
 
@@ -53,15 +53,15 @@ jobs:
             -DSYMBIAN_TARGET_ARCH=armv5t \
             -DSYMBIAN_RUNTIME_LEGACY_EKA2=ON \
             -DCMAKE_BUILD_TYPE=Release
-          cmake --build build/step172 --target ShadowkeyStep172GetDisplay_e32 --parallel 2
-          exe=$(find build/step172 -type f -name ShadowkeyStep172GetDisplay.exe -print -quit)
+          cmake --build build/step172 --target ShadowkeyStep172DeferredGetDisplay_e32 --parallel 2
+          exe=$(find build/step172 -type f -name ShadowkeyStep172DeferredGetDisplay.exe -print -quit)
           test -s "$exe"
           mkdir -p stage
-          cp "$exe" stage/ShadowkeyStep172GetDisplay.exe
+          cp "$exe" stage/ShadowkeyStep172DeferredGetDisplay.exe
           python3 - <<'PY'
           import struct
           from pathlib import Path
-          p=Path("stage/ShadowkeyStep172GetDisplay.exe")
+          p=Path("stage/ShadowkeyStep172DeferredGetDisplay.exe")
           b=p.read_bytes()
           assert b[0x10:0x14] == b"EPOC", "not an E32 image"
           uid1,uid2,uid3=struct.unpack_from("<III",b)
@@ -78,7 +78,7 @@ jobs:
         run: |
           set -euo pipefail
           tag="shadowkey-step172-e32-$GITHUB_RUN_ID"
-          gh release create "$tag" stage/ShadowkeyStep172GetDisplay.exe \
+          gh release create "$tag" stage/ShadowkeyStep172DeferredGetDisplay.exe \
             --repo "$GITHUB_REPOSITORY" \
             --title "Shadowkey Step172 EGL deferred eglGetDisplay test E32" \
             --notes "Step169 GDI app plus a single eglGetDisplay call; displays OK or NO DISPLAY."
@@ -98,7 +98,7 @@ jobs:
           E32_TAG: ${{ needs.build-e32.outputs.e32_tag }}
         run: |
           New-Item -ItemType Directory -Force stage,sdk | Out-Null
-          gh release download $env:E32_TAG --repo $env:GITHUB_REPOSITORY --pattern ShadowkeyStep172GetDisplay.exe --dir stage
+          gh release download $env:E32_TAG --repo $env:GITHUB_REPOSITORY --pattern ShadowkeyStep172DeferredGetDisplay.exe --dir stage
           gh release download s60-sdk-3.1-fp1-20261108 --repo $env:GITHUB_REPOSITORY --pattern s60-sdk-devkit-core.tar.gz --dir sdk
           tar -xzf sdk/s60-sdk-devkit-core.tar.gz -C sdk
           $sdkRoot = Join-Path (Get-Location) "sdk"
@@ -115,32 +115,32 @@ jobs:
         shell: pwsh
         run: |
           $out = Join-Path (Get-Location) "stage"
-          $rss = Join-Path (Get-Location) "source_bundle/host/step172/ShadowkeyStep172GetDisplay_reg.rss"
+          $rss = Join-Path (Get-Location) "source_bundle/host/step172/ShadowkeyStep172DeferredGetDisplay_reg.rss"
           $include = Join-Path (Get-Location) "sdk/Epoc32/include"
           $env:PATH = "$env:EPOCRC_DIR;$env:PATH"
           Push-Location $out
           try {
-            & $env:EPOCRC -v -u "-I$include" "-t$out" $rss "-oShadowkeyStep172GetDisplay_reg.rsc" "-hShadowkeyStep172GetDisplay_reg.rsg" 2>&1 | Tee-Object -FilePath epocrc.log
+            & $env:EPOCRC -v -u "-I$include" "-t$out" $rss "-oShadowkeyStep172DeferredGetDisplay_reg.rsc" "-hShadowkeyStep172DeferredGetDisplay_reg.rsg" 2>&1 | Tee-Object -FilePath epocrc.log
             if ($LASTEXITCODE -ne 0) { throw "epocrc failed with exit code $LASTEXITCODE" }
           } finally { Pop-Location }
-          if (!(Test-Path stage/ShadowkeyStep172GetDisplay_reg.rsc)) { throw "Registration RSC missing" }
+          if (!(Test-Path stage/ShadowkeyStep172DeferredGetDisplay_reg.rsc)) { throw "Registration RSC missing" }
 
       - name: Create S60 3rd Edition FP1 SIS
         shell: pwsh
         run: |
           @(
-            '#{"Shadowkey Step172 Import Control"},(0xE000BEF8),1,0,0,TYPE=SA'
+            '#{"Shadowkey Step172 Deferred EGL test"},(0xE000BEF8),1,0,0,TYPE=SA'
             '[0x102032BE], 0, 0, 0, {"S60 3rd Edition FP1"}'
             '%{"OpenAI"}'
             ':"OpenAI"'
-            '"stage/ShadowkeyStep172GetDisplay.exe" - "!:\sys\bin\ShadowkeyStep172GetDisplay.exe"'
-            '"stage/ShadowkeyStep172GetDisplay_reg.rsc" - "!:\private\10003a3f\import\apps\ShadowkeyStep172GetDisplay_reg.rsc"'
-          ) | Set-Content stage/ShadowkeyStep172GetDisplay.pkg -Encoding ascii
-          & $env:MAKESIS -v stage/ShadowkeyStep172GetDisplay.pkg stage/ShadowkeyStep172GetDisplay.sis
+            '"stage/ShadowkeyStep172DeferredGetDisplay.exe" - "!:\sys\bin\ShadowkeyStep172DeferredGetDisplay.exe"'
+            '"stage/ShadowkeyStep172DeferredGetDisplay_reg.rsc" - "!:\private\10003a3f\import\apps\ShadowkeyStep172DeferredGetDisplay_reg.rsc"'
+          ) | Set-Content stage/ShadowkeyStep172DeferredGetDisplay.pkg -Encoding ascii
+          & $env:MAKESIS -v stage/ShadowkeyStep172DeferredGetDisplay.pkg stage/ShadowkeyStep172DeferredGetDisplay.sis
           if ($LASTEXITCODE -ne 0) { throw "makesis failed" }
-          if (!(Test-Path stage/ShadowkeyStep172GetDisplay.sis)) { throw "SIS was not generated" }
-          $versionedSis = "stage/ShadowkeyStep172GetDisplay-$env:GITHUB_RUN_ID.sis"
-          Copy-Item stage/ShadowkeyStep172GetDisplay.sis $versionedSis
+          if (!(Test-Path stage/ShadowkeyStep172DeferredGetDisplay.sis)) { throw "SIS was not generated" }
+          $versionedSis = "stage/ShadowkeyStep172DeferredGetDisplay-$env:GITHUB_RUN_ID.sis"
+          Copy-Item stage/ShadowkeyStep172DeferredGetDisplay.sis $versionedSis
           $hash = (Get-FileHash $versionedSis -Algorithm SHA256).Hash
           "SIS SHA256: $hash"
           "SIS bytes: $((Get-Item $versionedSis).Length)"
@@ -152,7 +152,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = "shadowkey-step172-sis-$env:GITHUB_RUN_ID"
-          $versionedSis = "stage/ShadowkeyStep172GetDisplay-$env:GITHUB_RUN_ID.sis"
+          $versionedSis = "stage/ShadowkeyStep172DeferredGetDisplay-$env:GITHUB_RUN_ID.sis"
           $hash = (Get-FileHash $versionedSis -Algorithm SHA256).Hash
           gh release create $tag $versionedSis --repo $env:GITHUB_REPOSITORY --title "Shadowkey Step172 EGL deferred eglGetDisplay test SIS" --notes "Install on Nokia N95 / S60 3rd Edition FP1. Step172 Shows the proven Step169 GDI UI first. Press the center key once to call eglGetDisplay(EGL_DEFAULT_DISPLAY); reports whether a display handle was returned. No EGL initialization, surface or context is created. Arrow keys activate the five UI segments; Escape exits. SHA256: $hash"
           if ($LASTEXITCODE -ne 0) { throw "GitHub release publication failed" }
@@ -163,9 +163,9 @@ jobs:
         with:
           name: shadowkey-step172-get-display
           path: |
-            stage/ShadowkeyStep172GetDisplay-*.sis
-            stage/ShadowkeyStep172GetDisplay.exe
-            stage/ShadowkeyStep172GetDisplay.pkg
+            stage/ShadowkeyStep172DeferredGetDisplay-*.sis
+            stage/ShadowkeyStep172DeferredGetDisplay.exe
+            stage/ShadowkeyStep172DeferredGetDisplay.pkg
             stage/epocrc.log
           if-no-files-found: warn
           retention-days: 90

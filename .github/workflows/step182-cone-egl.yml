@@ -43,7 +43,7 @@ jobs:
           from pathlib import Path
           import os, re, sys
           root = Path(sys.argv[1])
-          include_re = re.compile(r'^\\s*#\\s*include\\s*[<"]([^>"]+)[>"]', re.M)
+          include_re = re.compile(r'^\s*#\s*include\s*[<"]([^>"]+)[>"]', re.M)
           def resolve_casefold(base, include):
               current = base
               for part in include.replace(chr(92), "/").split("/"):
@@ -118,6 +118,7 @@ jobs:
             -DSYMBIAN_SDK_PREFIX="$MODERN_ROOT" \
             -DSYMBIAN_TARGET_ARCH=armv5t \
             -DSYMBIAN_RUNTIME_LEGACY_EKA2=ON \
+            -DS60_SDK_INCLUDE_ROOT="$S60_SDK_INCLUDE_ROOT" \\
             -DSTEP182_PROXY="$GITHUB_WORKSPACE/stage/proxy/libgles_cm.dso" \
             -DCMAKE_BUILD_TYPE=Release
           cmake --build build/step182 --target ShadowkeyStep182ConeEGL_e32 --parallel 2

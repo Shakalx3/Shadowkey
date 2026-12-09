@@ -125,6 +125,7 @@ for name in euser apparc eikcore cone ws32 gdi; do
 done
 
 E32_LINKAS='ShadowkeyStep182ConeEGL{000a0000}[E000BF01].exe'
+set +e
 "$ELF2E32" --elfinput="$OUT/ShadowkeyStep182ConeEGL.elf" \
   --output="$OUT/ShadowkeyStep182ConeEGL.exe" --targettype=EXE \
   --uid1=0x1000007A --uid2=0x100039CE --uid3=0xE000BF01 \
@@ -132,6 +133,13 @@ E32_LINKAS='ShadowkeyStep182ConeEGL{000a0000}[E000BF01].exe'
   --linkas="$E32_LINKAS" --fpu=softvfp --stack=8192 \
   --heap=4096,1048576 --libpath="$LIB" \
   > "$OUT/step182-elf2e32.log" 2>&1
+elf2e32_status=$?
+set -e
+cat "$OUT/step182-elf2e32.log"
+if [ "$elf2e32_status" -ne 0 ]; then
+  echo "elf2e32 failed with exit code $elf2e32_status" >&2
+  exit "$elf2e32_status"
+fi
 
 python3 - "$OUT/ShadowkeyStep182ConeEGL.exe" <<'PY'
 import struct, sys

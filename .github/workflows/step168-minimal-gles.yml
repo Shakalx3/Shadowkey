@@ -4,8 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - ".github/workflows/step168-goblin-gles.yml"
-      - "source_bundle/host/step168/**"
+      - ".github/workflows/step168-minimal-gles.yml"
       - "source_bundle/host/step168/**"
       - "source_bundle/shadowkey_step35_work/game_assets/The_Elder_Scrolls_Travels_Shadowkey/system/apps/6R51/models.huge"
       - "source_bundle/shadowkey_step35_work/game_assets/The_Elder_Scrolls_Travels_Shadowkey/system/apps/6R51/models.idx"
@@ -39,8 +38,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ZONE=source_bundle/shadowkey_step35_work/game_assets/The_Elder_Scrolls_Travels_Shadowkey/system/apps/6R51
-          python3 source_bundle/host/step168/** "$ZONE"
           test -s source_bundle/host/step168/window_server.cc
           echo 'Using Step166 Window Server and GDI startup framework.'
       - name: Configure and compile ARMv5 E32 application
@@ -80,7 +77,7 @@ jobs:
           tag="shadowkey-step168-e32-$GITHUB_RUN_ID"
           gh release create "$tag" stage/ShadowkeyStep168MinimalGLES.exe --repo "$GITHUB_REPOSITORY" \
             --title "Shadowkey Step168 Minimal GLES E32" \
-            --notes "OpenGL ES 1.1 minimal EGL/GLES1 triangle test for Nokia N95; animated source geometry poses and texture."
+            --notes "Minimal EGL 1.1 / OpenGL ES 1.1 triangle test for Nokia N95."
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
   package-sis:
@@ -155,7 +152,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: shadowkey-step168-goblin-gles
+          name: shadowkey-step168-minimal-gles
           path: |
             stage/ShadowkeyStep168MinimalGLES-*.sis
             stage/ShadowkeyStep168MinimalGLES.exe

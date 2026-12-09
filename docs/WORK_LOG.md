@@ -154,3 +154,78 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - SHA-256: `6303caea4d8b2833ebda848562ef82b4ba9ba3fe5f75562a152187498e13a73c`.
 - Build and publication are verified. The on-device animation result is **not yet tested**. The assumed single 100-pose loop and 150 ms source timing remain hypotheses.
 - Next: install on the Nokia N95 and inspect whether the goblin visibly animates correctly, whether the sequence loops cleanly, and whether playback speed is acceptable. Then determine whether the 100 poses contain one clip or multiple clips and identify their timing.
+
+
+## 2026-12-09 — EGL/GLES startup isolation: Steps 169–172
+
+### Step 169 — known-good GDI control restored under a fresh UID
+
+- Built a near-exact copy of the working Step166/Step166-style Window Server + GDI application under UID3 `0xE000BEF5`.
+- Source: `source_bundle/host/step169/`; workflow: `.github/workflows/step169-gdi-control.yml`.
+- GitHub Actions run `48235835858` completed successfully:
+  https://github.com/Shakalx3/Shadowkey/actions/runs/48235835858
+- Verified release:
+  https://github.com/Shakalx3/Shadowkey/releases/tag/shadowkey-step169-sis-48235835858
+- Direct SIS:
+  https://github.com/Shakalx3/Shadowkey/releases/download/shadowkey-step169-sis-48235835858/ShadowkeyStep169GDI-48235835858.sis
+- Physical Nokia N95 result: user confirmed the app works; buttons respond and the display changes.
+- This is a validated fresh-UID GDI baseline.
+
+### Step 170 — EGL/GLES imports linked but never invoked
+
+- Copied the Step169 GDI runtime and retained EGL/GLES import references without calling graphics APIs.
+- Purpose: determine whether linking/importing EGL/GLES alone prevents application startup.
+- Source: `source_bundle/host/step170/`; workflow: `.github/workflows/step170-import-control.yml`.
+- GitHub Actions run `48236446082` completed successfully:
+  https://github.com/Shakalx3/Shadowkey/actions/runs/48236446082
+- Verified release:
+  https://github.com/Shakalx3/Shadowkey/releases/tag/shadowkey-step170-sis-48236446082
+- Direct SIS:
+  https://github.com/Shakalx3/Shadowkey/releases/download/shadowkey-step170-sis-48236446082/ShadowkeyStep170ImportControl-48236446082.sis
+- Physical Nokia N95 result: user confirmed it works.
+- Conclusion: the EGL/GLES imports and link dependencies alone do not explain the blank application.
+
+### Step 171 — call eglGetDisplay during startup
+
+- Added one runtime EGL call, `eglGetDisplay(EGL_DEFAULT_DISPLAY)`, and attempted to report whether a display handle was returned using the GDI interface.
+- Source: `source_bundle/host/step171/`; workflow: `.github/workflows/step171-get-display.yml`.
+- GitHub Actions run `48236968763` completed successfully:
+  https://github.com/Shakalx3/Shadowkey/actions/runs/48236968763
+- Verified release:
+  https://github.com/Shakalx3/Shadowkey/releases/tag/shadowkey-step171-sis-48236968763
+- Direct SIS:
+  https://github.com/Shakalx3/Shadowkey/releases/download/shadowkey-step171-sis-48236968763/ShadowkeyStep171GetDisplay-48236968763.sis
+- Physical Nokia N95 result: user reports that the icon is present but launching the application does not produce a working screen.
+- Interpretation: this startup-time test failed on device. It does not yet prove whether the EGL call itself is the cause, because the call occurs before the GDI window is shown.
+
+### Step 172 — defer eglGetDisplay until after the GDI UI is visible
+
+- Created a follow-up isolation test using the proven Step169 GDI window/event loop.
+- The intended flow is to display the GDI interface first, then call `eglGetDisplay(EGL_DEFAULT_DISPLAY)` only after the user presses the center key. The result is displayed as `EGL GET DISPLAY: OK` or `EGL GET DISPLAY: NO DISPLAY`.
+- No EGL initialization, config selection, surface/context creation, or GLES drawing is performed.
+- Source: `source_bundle/host/step172/`; workflow: `.github/workflows/step172-deferred-get-display.yml`.
+- Source commits:
+  - app: `254da0281be83bd97c5e5860713600a3ecc02bd6`
+  - header: `59df3fd9d695d0dc281e05f00b24445ffea3f02f`
+  - model: `6de39242cad2df5bcdbeeadbbe3abb59ae0d0f0e`
+  - window server: `ee794cfcd52475ae72575b24cfdae63779ee93fd`
+  - CMake: `e9c347f9a41e06bb7a41dcbbdae1bb4292a1c411`
+  - registration resource: `6cb44a9cd79bb8741e35d593a3633d30b01be0b2`
+  - workflow correction: `77083ba2a2bf8a61246a3f68fd849cfc2bdc3a49`
+- GitHub Actions run `48237823575` completed successfully; both `build-e32` and `package-sis` jobs succeeded:
+  https://github.com/Shakalx3/Shadowkey/actions/runs/48237823575
+- Verified release:
+  https://github.com/Shakalx3/Shadowkey/releases/tag/shadowkey-step172-sis-48237823575
+- Verified SIS: `ShadowkeyStep172DeferredGetDisplay-48237823575.sis`, 27,300 bytes.
+- Direct download:
+  https://github.com/Shakalx3/Shadowkey/releases/download/shadowkey-step172-sis-48237823575/ShadowkeyStep172DeferredGetDisplay-48237823575.sis
+- SHA-256: `d8b54acaf644221282e563a3f5699a177adb35df0cabf8ec4eec2c5459ef5caa`.
+- Device test: **pending**. A successful CI build is not evidence that the app works on the N95.
+
+### Current EGL/GLES investigation status
+
+- Confirmed on-device: Step169 GDI-only application works.
+- Confirmed on-device: Step170 works with EGL/GLES imports linked but unused.
+- Reported on-device failure: Step171, which invokes `eglGetDisplay` before showing the GDI interface.
+- Pending: Step172, which defers that single call until after the GDI UI is displayed and the center key is pressed.
+- Next action: obtain the Step172 physical-device result. If the GDI interface appears, ask the user to press the center key once and report whether the status changes to `OK`, `NO DISPLAY`, or the app becomes unresponsive. Do not proceed to `eglInitialize` until this result is known.

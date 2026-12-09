@@ -91,56 +91,15 @@ jobs:
           test -s source_bundle/host/step182/proxy/exports.S
       - name: Configure and compile ARMv5 E32 application
         shell: bash
+        env:
+          S60_SDK_INCLUDE_ROOT: ${{ env.S60_SDK_INCLUDE_ROOT }}
+          MODERN_ROOT: ${{ env.MODERN_ROOT }}
+          GLES_PROXY: ${{ github.workspace }}/stage/proxy/libgles_cm.dso
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y ninja-build binutils-arm-none-eabi
-          mkdir -p stage/proxy
-          wheel="symbian_platform-0.3.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl"
-          base="https://github.com/$GITHUB_REPOSITORY/releases/download/shadowkey-toolchain-v0.3.0"
-          curl --fail --location --retry 8 --retry-all-errors "$base/$wheel" --output "downloads/$wheel"
-          echo "cba1b4a4da594569906ed7fd81c0577d3af284657a646daff83dd0d73e7d014e  downloads/$wheel" | sha256sum --check
-          python3 -m pip install "downloads/$wheel"
-          printf 'EXPORTS\neglChooseConfig @ 1 NONAME\neglCreateContext @ 3 NONAME\neglCreateWindowSurface @ 6 NONAME\neglGetDisplay @ 14 NONAME\neglInitialize @ 17 NONAME\neglMakeCurrent @ 18 NONAME\n' > stage/libgles_cm.def
-          export PATH="$PWD/modern/bin:$PATH"
-          python3 - <<'PY'
-          from pathlib import Path
-          from symbian.sdk import build_import_proxy
-          report = build_import_proxy(
-              Path("stage/libgles_cm.def"),
-              ["eglChooseConfig", "eglCreateContext", "eglCreateWindowSurface", "eglGetDisplay", "eglInitialize", "eglMakeCurrent"],
-              "libgles_cm.dll",
-              Path("stage/proxy"),
-          )
-          print("Generated and verified import proxy:", report["artifact"])
-          print("Proxy contract:", report["proxy"])
-          PY
-          cmake -S source_bundle/host/step182 -B build/step182 -G Ninja \
-            -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN_FILE" \
-            -DSYMBIAN_SDK_PREFIX="$MODERN_ROOT" \
-            -DSYMBIAN_TARGET_ARCH=armv5t \
-            -DSYMBIAN_RUNTIME_LEGACY_EKA2=ON \
-            -DS60_SDK_INCLUDE_ROOT="$S60_SDK_INCLUDE_ROOT" \
-            -DCMAKE_LINKER=/usr/bin/arm-none-eabi-ld \
-            -DSTEP182_PROXY="$GITHUB_WORKSPACE/stage/proxy/libgles_cm.dso" \
-            -DCMAKE_BUILD_TYPE=Release
-          cmake --build build/step182 --target ShadowkeyStep182ConeEGL_e32 --parallel 2
-          exe=$(find build/step182 -type f -name ShadowkeyStep182ConeEGL.exe -print -quit)
-          test -s "$exe"
-          mkdir -p stage
-          cp "$exe" stage/ShadowkeyStep182ConeEGL.exe
-          python3 - <<'PY'
-          import struct
-          from pathlib import Path
-          p=Path("stage/ShadowkeyStep182ConeEGL.exe")
-          b=p.read_bytes()
-          assert b[0x10:0x14] == b"EPOC", "not an E32 image"
-          uid1,uid2,uid3=struct.unpack_from("<III",b)
-          assert uid1 == 0x1000007A, hex(uid1)
-          assert uid3 == 0xE000BF01, hex(uid3)
-          assert b"libgles_cm.dll" in b, "combined S60 GLES DLL import missing"
-          print("E32 validation PASS:", len(b), "bytes", hex(uid3))
-          PY
+          sudo apt-get install -y gcc-multilib g++-multilib libc6-i386 libc6-dev-i386 lib32stdc++6 lib32gcc-s1 lib32z1 patchelf
+          bash tools/step182_build_cone_host.sh
       - name: Publish intermediate E32 image
         id: publish
         shell: bash

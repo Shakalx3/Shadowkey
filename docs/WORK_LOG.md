@@ -488,3 +488,14 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - Corrected both files to use normal source line endings. This is a source-generation/formatting defect, not an EGL runtime finding.
 - Fix commits: app.cc `3ba516e81e8d5e3d6956adf7131700ba2d247f3c`; window_server.h `f77208b0d32345af5ac77c3d8dc6294fcb491053`.
 - The source changes trigger a fresh Step180 workflow run. Build/SIS and device test remain pending.
+
+
+## 2026-12-09 — Mirror modern Symbian build dependencies into Shadowkey
+
+- Added `.github/workflows/mirror-modern-symbian-sdk.yml` to mirror the pinned x86_64 Linux SDK archive, Python build-helper wheel, and upstream Apache-2.0 license into a dedicated Shadowkey GitHub Release.
+- Published release `shadowkey-toolchain-v0.3.0`: https://github.com/Shakalx3/Shadowkey/releases/tag/shadowkey-toolchain-v0.3.0
+- Mirrored SDK archive: 325,624,796 bytes; SHA-256 `9be830884a5fd1b9315ea1c11571810f7a50fa673851fa392bb397c6759fec3d`.
+- Mirrored build-helper wheel: 4,243,776 bytes; SHA-256 `cba1b4a4da594569906ed7fd81c0577d3af284657a646daff83dd0d73e7d014e`.
+- Both checksums passed before publication. The release also includes the upstream Apache-2.0 license and attribution README.
+- Updated Step180 to download the pinned assets from Shadowkey's own release via direct HTTPS URLs and verify SHA-256, eliminating its dependency on the upstream `hpnkv/symbian-platform` release API.
+- Mirror workflow run `48292161562` completed successfully. Step180 rebuild `48292217676` is now running against the mirrored dependencies; compilation and SIS packaging are still pending.

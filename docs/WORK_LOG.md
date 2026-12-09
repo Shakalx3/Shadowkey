@@ -267,3 +267,14 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - Interpretation plan:
   - If Step173 fails to launch like Step172, the EGL DLL import/ABI is the primary suspect; the next task is to verify the correct N95 system DLL name and ordinal map.
   - If Step173 launches and GDI works, the import can be resolved and the runtime call `eglGetDisplay` is the likely fault.
+
+
+### Step173 build-system corrections
+
+- First Step173 compile attempt failed because the probe used an undeclared Symbian error constant; this was corrected.
+- The next E32 conversion rejected a pointer-only import as an unreferenced dynamic symbol/proxy. This confirms that merely taking the function address is not sufficient for this toolchain's E32 converter.
+- Updated the probe to retain a conditional call behind a volatile gate initialized to false and never modified. The linker must retain the real `eglGetDisplay` relocation, while normal application execution never enters the branch and therefore does not call EGL.
+- The corrected source commit is `9a848ae43fc0c43823dd9651779d41fca0a9ad45`.
+- Corrected workflow run `48239209326` was queued at the time of this note:
+  https://github.com/Shakalx3/Shadowkey/actions/runs/48239209326
+- Earlier failed attempts are recorded in Actions runs `48238997907` and `48239023915`; neither produced a SIS and neither was device-tested.

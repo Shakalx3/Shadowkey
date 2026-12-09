@@ -343,3 +343,21 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - SHA-256: f06dfac7a551f137280d101585c64f97dac890d56d70d6e8b1074ce4ee539311.
 - Downloaded and inspected the final workflow artifact: E32 image is 41,292 bytes; it contains libgles_cm.dll and eglGetDisplay, and does not contain libegl.dll. The SIS artifact is present and matches the published asset size.
 - Physical N95 test of Step175 is pending. Install and launch the app; after the GDI interface appears, press the center key once. Report whether the center square turns green, red, or the application hangs/closes. Do not press repeatedly.
+
+## 2026-12-09 — Step175 SIS packaging correction (replacement release)
+
+- User reported that the first Step175 SIS (run 48248378780) was rejected by the N95 as corrupt and would not install.
+- Compared the first Step175 package with the known-installing Step174 package. The Step175 PKG destination paths had doubled backslashes, unlike Step174. This was the packaging defect; the first SIS must not be used.
+- A first attempted path correction (run 48252221665) still left doubled separators before the filenames. Artifact inspection caught this before recommending that package; do not use that release either.
+- Replaced the two PKG destination lines completely with the exact single-separator paths matching Step174:
+  - !:\sys\bin\ShadowkeyStep175EGLGetDisplay.exe
+  - !:\private\10003a3f\import\apps\ShadowkeyStep175EGLGetDisplay_reg.rsc
+- Final corrected source/workflow commit: 03165e6863f31bafd8621053cc551bd2af33cc10.
+- Final GitHub Actions run 48252508372 completed successfully; build-e32 and package-sis both succeeded:
+  https://github.com/Shakalx3/Shadowkey/actions/runs/48252508372
+- Final release: https://github.com/Shakalx3/Shadowkey/releases/tag/shadowkey-step175-sis-48252508372
+- Final SIS: ShadowkeyStep175EGLGetDisplay-48252508372.sis, 27,064 bytes.
+- Direct download: https://github.com/Shakalx3/Shadowkey/releases/download/shadowkey-step175-sis-48252508372/ShadowkeyStep175EGLGetDisplay-48252508372.sis
+- SHA-256: 3a476ffbb63b84cad0e28e4040df1a5656a606308e5c96981487d08ff160ae9c.
+- Downloaded the final workflow artifact and inspected the actual PKG text: both destination paths now contain exactly one backslash at every path separator, matching Step174. Final SIS is present and matches the published asset size and SHA-256.
+- Physical installation on the user's N95 remains pending; successful CI packaging and PKG inspection do not substitute for device installation testing.

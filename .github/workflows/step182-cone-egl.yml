@@ -31,6 +31,51 @@ jobs:
           curl --fail --location --retry 8 --retry-all-errors "$base/$sdk" --output "downloads/$sdk"
           echo "9be830884a5fd1b9315ea1c11571810f7a50fa673851fa392bb397c6759fec3d  downloads/$sdk" | sha256sum --check
           tar -xzf "downloads/$sdk" -C modern
+          s60base="https://github.com/$GITHUB_REPOSITORY/releases/download/s60-sdk-3.1-fp1-20261108"
+          s60sdk="s60-sdk-devkit-core.tar.gz"
+          curl --fail --location --retry 8 --retry-all-errors "$s60base/$s60sdk" --output "downloads/$s60sdk"
+          echo "7ed8b62b15f191ca47d2f6ca97ee5ce74cd02ce3e42b74bc7b1f9513d7df87b5  downloads/$s60sdk" | sha256sum --check
+          mkdir -p s60sdk
+          tar -xzf "downloads/$s60sdk" -C s60sdk
+          S60_SDK_INCLUDE_ROOT="$(realpath s60sdk/Epoc32/include)"
+          test -f "$S60_SDK_INCLUDE_ROOT/apparc.h"
+          python3 - "$S60_SDK_INCLUDE_ROOT" <<'PY'
+          from pathlib import Path
+          import os, re, sys
+          root = Path(sys.argv[1])
+          include_re = re.compile(r'^\\s*#\\s*include\\s*[<"]([^>"]+)[>"]', re.M)
+          def resolve_casefold(base, include):
+              current = base
+              for part in include.replace(chr(92), "/").split("/"):
+                  if part in ("", "."): continue
+                  if part == "..": current = current.parent; continue
+                  direct = current / part
+                  if direct.exists(): current = direct; continue
+                  try: matches = [p for p in current.iterdir() if p.name.casefold() == part.casefold()]
+                  except (FileNotFoundError, NotADirectoryError): return None
+                  if not matches: return None
+                  current = matches[0]
+              return current if current.exists() else None
+          headers = list(root.rglob("*.h")) + list(root.rglob("*.hrh")) + list(root.rglob("*.inl"))
+          aliases = 0
+          for header in headers:
+              try: content = header.read_text(encoding="latin-1")
+              except OSError: continue
+              for include in include_re.findall(content):
+                  if include.startswith(("/", "\\\\", "$")): continue
+                  for base in (header.parent, root):
+                      expected = base / include.replace(chr(92), "/")
+                      if expected.exists(): break
+                      target = resolve_casefold(base, include)
+                      if target is not None and target != expected:
+                          expected.parent.mkdir(parents=True, exist_ok=True)
+                          if not expected.exists():
+                              expected.symlink_to(os.path.relpath(target, expected.parent))
+                              aliases += 1
+                          break
+          print(f"Created {aliases} case-normalized aliases from {len(headers)} S60 SDK headers.")
+          PY
+          echo "S60_SDK_INCLUDE_ROOT=$S60_SDK_INCLUDE_ROOT" >> "$GITHUB_ENV"
           toolchain_file=$(find modern -path '*/cmake/symbian-arm.cmake' -print -quit)
           test -n "$toolchain_file"
           echo "TOOLCHAIN_FILE=$(realpath "$toolchain_file")" >> "$GITHUB_ENV"

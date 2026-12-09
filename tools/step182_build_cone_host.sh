@@ -49,7 +49,7 @@ test -s "$PROXY_SOURCE/exports.S"
 "$CXX" -march=armv5te -marm -c "$PROXY_SOURCE/exports.S" -o "$OUT/libgles_cm_proxy.o"
 "$LD" -m armsymbian -shared -soname libgles_cm.dso \
   --version-script="$PROXY_SOURCE/exports.map" \
-  -T "$PROXY_SOURCE/proxy.ld" "$OUT/libgles_cm_proxy.o" -o "$OUT/libgles_cm.dso"
+  "$OUT/libgles_cm_proxy.o" -o "$OUT/libgles_cm.dso"
 
 # Give the old E32 import libraries their exact module SONAME where absent.
 for name in euser eikcore cone; do

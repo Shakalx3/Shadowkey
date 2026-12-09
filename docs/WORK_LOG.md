@@ -278,3 +278,17 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - Corrected workflow run `48239209326` was queued at the time of this note:
   https://github.com/Shakalx3/Shadowkey/actions/runs/48239209326
 - Earlier failed attempts are recorded in Actions runs `48238997907` and `48239023915`; neither produced a SIS and neither was device-tested.
+
+
+### Step173 — build and binary verification completed
+
+- Corrected workflow run `48239209326` completed successfully; both ARMv5 E32 build and Windows SIS packaging/publication jobs succeeded:
+  https://github.com/Shakalx3/Shadowkey/actions/runs/48239209326
+- Verified release:
+  https://github.com/Shakalx3/Shadowkey/releases/tag/shadowkey-step173-sis-48239209326
+- Verified SIS: `ShadowkeyStep173EGLImportOnly-48239209326.sis`, 27,092 bytes.
+- Direct download:
+  https://github.com/Shakalx3/Shadowkey/releases/download/shadowkey-step173-sis-48239209326/ShadowkeyStep173EGLImportOnly-48239209326.sis
+- SHA-256: `88ad8deaa7c174b45e537480345c3c1386c96fa6a41d1b83e2df916cb25505ac`.
+- Downloaded and inspected the workflow artifact's E32 executable: 41,292 bytes, UID3 `0xE000BEF9`; the binary contains `libegl.dll` and `eglGetDisplay`, but no `libglesv1_cm.dll` import. The package installs only the app executable and registration resource, so it does not bundle a copy of the EGL DLL.
+- Device test: **pending**. This is the first clean test of whether a real `libegl.dll` import alone prevents the known-good GDI application from launching. User should not press any button expecting EGL behavior; the conditional EGL branch is permanently false in this test build.

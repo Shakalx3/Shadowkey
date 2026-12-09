@@ -1,0 +1,3 @@
+Step173 purpose: force a real E32 import relocation for eglGetDisplay without calling it.
+The app reads the volatile function pointer, then runs the known-good Step169 GDI UI.
+This isolates EKA2 loader resolution of libegl.dll from runtime EGL API execution.

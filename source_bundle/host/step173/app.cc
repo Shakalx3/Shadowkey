@@ -6,6 +6,6 @@
 EGLDisplay (* volatile gStep173EglGetDisplayImport)(EGLNativeDisplayType) = &eglGetDisplay;
 
 int main() {
-  if (gStep173EglGetDisplayImport == nullptr) return KErrNotFound;
+  if (gStep173EglGetDisplayImport == nullptr) return -1;
   return GuiWindowServerMain();
 }

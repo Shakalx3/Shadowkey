@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - ".github/workflows/step170-gdi-control.yml"
+      - ".github/workflows/step170-import-control.yml"
       - "source_bundle/host/step170/**"
   workflow_dispatch:
 
@@ -53,15 +53,15 @@ jobs:
             -DSYMBIAN_TARGET_ARCH=armv5t \
             -DSYMBIAN_RUNTIME_LEGACY_EKA2=ON \
             -DCMAKE_BUILD_TYPE=Release
-          cmake --build build/step170 --target ShadowkeyStep170GDI_e32 --parallel 2
-          exe=$(find build/step170 -type f -name ShadowkeyStep170GDI.exe -print -quit)
+          cmake --build build/step170 --target ShadowkeyStep170ImportControl_e32 --parallel 2
+          exe=$(find build/step170 -type f -name ShadowkeyStep170ImportControl.exe -print -quit)
           test -s "$exe"
           mkdir -p stage
-          cp "$exe" stage/ShadowkeyStep170GDI.exe
+          cp "$exe" stage/ShadowkeyStep170ImportControl.exe
           python3 - <<'PY'
           import struct
           from pathlib import Path
-          p=Path("stage/ShadowkeyStep170GDI.exe")
+          p=Path("stage/ShadowkeyStep170ImportControl.exe")
           b=p.read_bytes()
           assert b[0x10:0x14] == b"EPOC", "not an E32 image"
           uid1,uid2,uid3=struct.unpack_from("<III",b)
@@ -78,7 +78,7 @@ jobs:
         run: |
           set -euo pipefail
           tag="shadowkey-step170-e32-$GITHUB_RUN_ID"
-          gh release create "$tag" stage/ShadowkeyStep170GDI.exe \
+          gh release create "$tag" stage/ShadowkeyStep170ImportControl.exe \
             --repo "$GITHUB_REPOSITORY" \
             --title "Shadowkey Step170 GDI + EGL/GLES import control test E32" \
             --notes "Exact Step169 GDI app with EGL/GLES imports forced into the E32 import table; no EGL/GLES functions are called at runtime."
@@ -98,7 +98,7 @@ jobs:
           E32_TAG: ${{ needs.build-e32.outputs.e32_tag }}
         run: |
           New-Item -ItemType Directory -Force stage,sdk | Out-Null
-          gh release download $env:E32_TAG --repo $env:GITHUB_REPOSITORY --pattern ShadowkeyStep170GDI.exe --dir stage
+          gh release download $env:E32_TAG --repo $env:GITHUB_REPOSITORY --pattern ShadowkeyStep170ImportControl.exe --dir stage
           gh release download s60-sdk-3.1-fp1-20261108 --repo $env:GITHUB_REPOSITORY --pattern s60-sdk-devkit-core.tar.gz --dir sdk
           tar -xzf sdk/s60-sdk-devkit-core.tar.gz -C sdk
           $sdkRoot = Join-Path (Get-Location) "sdk"
@@ -115,32 +115,32 @@ jobs:
         shell: pwsh
         run: |
           $out = Join-Path (Get-Location) "stage"
-          $rss = Join-Path (Get-Location) "source_bundle/host/step170/ShadowkeyStep170GDI_reg.rss"
+          $rss = Join-Path (Get-Location) "source_bundle/host/step170/ShadowkeyStep170ImportControl_reg.rss"
           $include = Join-Path (Get-Location) "sdk/Epoc32/include"
           $env:PATH = "$env:EPOCRC_DIR;$env:PATH"
           Push-Location $out
           try {
-            & $env:EPOCRC -v -u "-I$include" "-t$out" $rss "-oShadowkeyStep170GDI_reg.rsc" "-hShadowkeyStep170GDI_reg.rsg" 2>&1 | Tee-Object -FilePath epocrc.log
+            & $env:EPOCRC -v -u "-I$include" "-t$out" $rss "-oShadowkeyStep170ImportControl_reg.rsc" "-hShadowkeyStep170ImportControl_reg.rsg" 2>&1 | Tee-Object -FilePath epocrc.log
             if ($LASTEXITCODE -ne 0) { throw "epocrc failed with exit code $LASTEXITCODE" }
           } finally { Pop-Location }
-          if (!(Test-Path stage/ShadowkeyStep170GDI_reg.rsc)) { throw "Registration RSC missing" }
+          if (!(Test-Path stage/ShadowkeyStep170ImportControl_reg.rsc)) { throw "Registration RSC missing" }
 
       - name: Create S60 3rd Edition FP1 SIS
         shell: pwsh
         run: |
           @(
-            '#{"Shadowkey Step170 GDI Control"},(0xE000BEF6),1,0,0,TYPE=SA'
+            '#{"Shadowkey Step170 Import Control"},(0xE000BEF6),1,0,0,TYPE=SA'
             '[0x102032BE], 0, 0, 0, {"S60 3rd Edition FP1"}'
             '%{"OpenAI"}'
             ':"OpenAI"'
-            '"stage/ShadowkeyStep170GDI.exe" - "!:\sys\bin\ShadowkeyStep170GDI.exe"'
-            '"stage/ShadowkeyStep170GDI_reg.rsc" - "!:\private\10003a3f\import\apps\ShadowkeyStep170GDI_reg.rsc"'
-          ) | Set-Content stage/ShadowkeyStep170GDI.pkg -Encoding ascii
-          & $env:MAKESIS -v stage/ShadowkeyStep170GDI.pkg stage/ShadowkeyStep170GDI.sis
+            '"stage/ShadowkeyStep170ImportControl.exe" - "!:\sys\bin\ShadowkeyStep170ImportControl.exe"'
+            '"stage/ShadowkeyStep170ImportControl_reg.rsc" - "!:\private\10003a3f\import\apps\ShadowkeyStep170ImportControl_reg.rsc"'
+          ) | Set-Content stage/ShadowkeyStep170ImportControl.pkg -Encoding ascii
+          & $env:MAKESIS -v stage/ShadowkeyStep170ImportControl.pkg stage/ShadowkeyStep170ImportControl.sis
           if ($LASTEXITCODE -ne 0) { throw "makesis failed" }
-          if (!(Test-Path stage/ShadowkeyStep170GDI.sis)) { throw "SIS was not generated" }
-          $versionedSis = "stage/ShadowkeyStep170GDI-$env:GITHUB_RUN_ID.sis"
-          Copy-Item stage/ShadowkeyStep170GDI.sis $versionedSis
+          if (!(Test-Path stage/ShadowkeyStep170ImportControl.sis)) { throw "SIS was not generated" }
+          $versionedSis = "stage/ShadowkeyStep170ImportControl-$env:GITHUB_RUN_ID.sis"
+          Copy-Item stage/ShadowkeyStep170ImportControl.sis $versionedSis
           $hash = (Get-FileHash $versionedSis -Algorithm SHA256).Hash
           "SIS SHA256: $hash"
           "SIS bytes: $((Get-Item $versionedSis).Length)"
@@ -152,7 +152,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = "shadowkey-step170-sis-$env:GITHUB_RUN_ID"
-          $versionedSis = "stage/ShadowkeyStep170GDI-$env:GITHUB_RUN_ID.sis"
+          $versionedSis = "stage/ShadowkeyStep170ImportControl-$env:GITHUB_RUN_ID.sis"
           $hash = (Get-FileHash $versionedSis -Algorithm SHA256).Hash
           gh release create $tag $versionedSis --repo $env:GITHUB_REPOSITORY --title "Shadowkey Step170 GDI + EGL/GLES import control test SIS" --notes "Install on Nokia N95 / S60 3rd Edition FP1. Step170 GDI runtime with EGL/GLES imports linked but not called. Same source and startup path as the user-confirmed Step166. Arrow keys activate the five UI segments; Escape exits. SHA256: $hash"
           if ($LASTEXITCODE -ne 0) { throw "GitHub release publication failed" }
@@ -163,9 +163,9 @@ jobs:
         with:
           name: shadowkey-step170-gdi-control
           path: |
-            stage/ShadowkeyStep170GDI-*.sis
-            stage/ShadowkeyStep170GDI.exe
-            stage/ShadowkeyStep170GDI.pkg
+            stage/ShadowkeyStep170ImportControl-*.sis
+            stage/ShadowkeyStep170ImportControl.exe
+            stage/ShadowkeyStep170ImportControl.pkg
             stage/epocrc.log
           if-no-files-found: warn
           retention-days: 90

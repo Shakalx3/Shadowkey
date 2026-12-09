@@ -480,3 +480,11 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - Inspected Step180 run `48285522492`: the `build-e32` job failed before CMake configuration/compilation because downloading the Symbian toolchain wheel returned GitHub API `HTTP 403: rate limit exceeded`. Source validation passed; no E32 or SIS was produced. This is an infrastructure/download failure, not a compiler or EGL-source result.
 - Requested a retry of the failed Step180 job using GitHub Actions' failed-job rerun endpoint. Retry outcome and any resulting SIS must be checked before device testing.
 - Step180 source remains unchanged pending a verified build. Its purpose is still to run one EGL stage per center-key press so the crash after Step179 can be localized.
+
+## 2026-12-09 — Step180 compile failure and source correction
+
+- The Step180 retry passed toolchain download, source validation, import-proxy generation and CMake configuration, then failed during C++ compilation.
+- Root cause: `source_bundle/host/step180/app.cc` and `window_server.h` contained literal backslash-n characters instead of actual line breaks. The compiler reported an unterminated `#ifndef` in the header.
+- Corrected both files to use normal source line endings. This is a source-generation/formatting defect, not an EGL runtime finding.
+- Fix commits: app.cc `3ba516e81e8d5e3d6956adf7131700ba2d247f3c`; window_server.h `f77208b0d32345af5ac77c3d8dc6294fcb491053`.
+- The source changes trigger a fresh Step180 workflow run. Build/SIS and device test remain pending.

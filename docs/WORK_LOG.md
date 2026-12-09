@@ -321,3 +321,25 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - Downloaded and inspected workflow artifact E32: 41,304 bytes, UID3 `0xE000BEFA`; it imports `libgles_cm.dll` and contains the `eglGetDisplay` import symbol. It does not import `libegl.dll` or `libglesv1_cm.dll`.
 - The custom import proxy exports only `eglGetDisplay` at ordinal 14, based on the reconstructed Nokia 5320 libgles_cm ROM export table. This is a loader-only probe; the EGL call is guarded by a volatile false value and is never executed. The exact ordinal should still be independently confirmed against the user's RM-320 v35 firmware before any call is made.
 - Device test: pending. The user should install and launch Step174 only; if the known GDI UI appears, that demonstrates the N95 can resolve the combined `libgles_cm.dll` import and strongly confirms the earlier DLL-name mismatch.
+
+## 2026-12-09 — Step175 deferred eglGetDisplay runtime test published
+
+- User confirmed Step174 launches on the physical Nokia N95 and displays the GDI cross/center control interface. This validates that the device resolves the libgles_cm.dll import-only test.
+- Step175 preserves the Step174 GDI window/event loop and performs exactly one EGL operation only after the user presses the center key: eglGetDisplay(EGL_DEFAULT_DISPLAY).
+- The center square then changes color: green means a non-EGL_NO_DISPLAY handle was returned; red means EGL returned EGL_NO_DISPLAY. No eglInitialize, config selection, surface/context creation, or GLES drawing is attempted yet.
+- The import proxy is generated with the Symbian platform SDK's validated ARM soft-float ordinal-proxy generator from a one-symbol DEF entry (eglGetDisplay @ 14 NONAME) targeting libgles_cm.dll. The ordinal remains based on the reconstructed Nokia 5320 export table; exact RM-320 v35 ordinal confirmation is still pending.
+- Build corrections:
+  - Initial workflow attempt failed because the hand-written proxy CMake target duplicated its object-library target.
+  - Second attempt generated a hand-written ELF proxy that the E32 converter rejected as not being a generated ARM soft-float ordinal proxy.
+  - Replaced it with the SDK's build_import_proxy generator, then restored ASM language in the app project so the E32 startup object and _E32Startup entry are linked.
+- Final source commit: dafcaef2545bf7a282fd835db3dd312fb07d7724.
+- GitHub Actions run 48248378780 completed successfully; both build-e32 and package-sis jobs succeeded:
+  https://github.com/Shakalx3/Shadowkey/actions/runs/48248378780
+- Verified release:
+  https://github.com/Shakalx3/Shadowkey/releases/tag/shadowkey-step175-sis-48248378780
+- Verified SIS: ShadowkeyStep175EGLGetDisplay-48248378780.sis, 27,064 bytes.
+- Direct download:
+  https://github.com/Shakalx3/Shadowkey/releases/download/shadowkey-step175-sis-48248378780/ShadowkeyStep175EGLGetDisplay-48248378780.sis
+- SHA-256: f06dfac7a551f137280d101585c64f97dac890d56d70d6e8b1074ce4ee539311.
+- Downloaded and inspected the final workflow artifact: E32 image is 41,292 bytes; it contains libgles_cm.dll and eglGetDisplay, and does not contain libegl.dll. The SIS artifact is present and matches the published asset size.
+- Physical N95 test of Step175 is pending. Install and launch the app; after the GDI interface appears, press the center key once. Report whether the center square turns green, red, or the application hangs/closes. Do not press repeatedly.

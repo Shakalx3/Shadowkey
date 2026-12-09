@@ -438,3 +438,13 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 ### Work-log requirement
 
 - Continue updating this docs/WORK_LOG.md file for every meaningful source investigation/change, build attempt, release, and physical-device result. Keep failed attempts and their causes; never describe a failed or unverified build as complete.
+## 2026-12-09 — Step179 UID and EGL result-indicator corrections
+
+- Continued the Step179 repair after reviewing the failed run and all relevant source/workflow files.
+- Corrected the CMake executable UID3 from the duplicated Step177 value 0xE000BEFD to the fresh UID3 0xE000BEFF, matching the workflow's E32 validation and SIS package UID.
+- Found an additional diagnostic defect: the original code returned stage 5 both when eglMakeCurrent failed and when it succeeded, so the display could not distinguish the two outcomes.
+- Updated the center-square status mapping: red=display/init failure; orange=no config; yellow=window-surface failure; blue=context failure; purple=eglMakeCurrent failure; green=eglMakeCurrent success.
+- Updated the workflow's release description to match the actual stage colors and clarify that no GLES drawing calls are made.
+- Source commits: CMake UID correction 26480c196e49483e84cd998f7585d89d8c76181c; result indicator correction 1c67372fdb69a070a423fa9b84031e5d9d84e9c8; workflow/release-note correction a52eb90e9e82679641160c6a43cc66cf1ecd9b80.
+- The workflow is configured to run on pushes affecting the Step179 source or workflow. New CI result and SIS publication are pending verification. No test installer is available yet.
+- Next: inspect the automatically triggered Actions run; if successful, verify the E32 UID/import table, SIS package paths, release asset size and SHA-256 before sending the installer link.

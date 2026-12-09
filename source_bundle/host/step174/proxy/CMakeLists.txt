@@ -4,7 +4,7 @@ add_custom_command(
   OUTPUT "${proxy_file}"
   COMMAND "${CMAKE_LINKER}" -m armelf -shared --hash-style=sysv --build-id=none
     --soname=libgles_cm.dso
-    --version-script="${CMAKE_CURRENT_SOURCE_DIR}/exports.map"
+    --version-script=${CMAKE_CURRENT_SOURCE_DIR}/exports.map
     -T "${CMAKE_CURRENT_SOURCE_DIR}/proxy.ld"
     $<TARGET_OBJECTS:gles_cm_proxy_words>
     -o "${proxy_file}"

@@ -1,6 +1,7 @@
 #include <e32base.h>
 #include <e32std.h>
 #include <apparc.h>
+#include <gdi.h>
 #include <eikapp.h>
 #include <eikdoc.h>
 #include <eikappui.h>
@@ -8,7 +9,7 @@
 #include "window_server.h"
 
 namespace {
-const TUid KShadowkeyStep182Uid = {0xE000BF01};
+const TUid KShadowkeyStep182Uid = {static_cast<TInt32>(0xE000BF01u)};
 
 class CShadowkeyStep182AppUi : public CEikAppUi {
 public:

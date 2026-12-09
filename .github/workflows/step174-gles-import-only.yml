@@ -35,62 +35,6 @@ jobs:
           echo "TOOLCHAIN_FILE=$(realpath "$toolchain_file")" >> "$GITHUB_ENV"
           echo "MODERN_ROOT=$(dirname "$(dirname "$(realpath "$toolchain_file")")")" >> "$GITHUB_ENV"
 
-      - name: Generate the S60 FP1 combined GLES/EGL import proxy
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p build/step174/proxy
-          cat > build/step174/proxy/CMakeLists.txt <<'EOF'
-          cmake_minimum_required(VERSION 3.28)
-          project(libgles_cm_proxy LANGUAGES ASM)
-          add_library(gles_cm_proxy_words OBJECT exports.S)
-          set(proxy_file "${CMAKE_BINARY_DIR}/libgles_cm.dso")
-          add_custom_command(OUTPUT "${proxy_file}"
-            COMMAND "${CMAKE_LINKER}" -m armelf -shared --hash-style=sysv --build-id=none
-              --soname=libgles_cm.dso
-              --version-script="${CMAKE_CURRENT_SOURCE_DIR}/exports.map"
-              -T "${CMAKE_CURRENT_SOURCE_DIR}/proxy.ld"
-              $<TARGET_OBJECTS:gles_cm_proxy_words> -o "${proxy_file}"
-            DEPENDS gles_cm_proxy_words exports.map proxy.ld
-            COMMAND_EXPAND_LISTS VERBATIM)
-          add_custom_target(generate_proxy ALL DEPENDS "${proxy_file}")
-          EOF
-          cat > build/step174/proxy/exports.S <<'EOF'
-          .syntax unified
-          .arm
-          .section ER_RO,"ax",%progbits
-          .balign 4
-          .global eglGetDisplay
-          .type eglGetDisplay, %function
-          eglGetDisplay:
-          .word 14
-          .size eglGetDisplay, 4
-          EOF
-          cat > build/step174/proxy/exports.map <<'EOF'
-          libgles_cm.dll { global: eglGetDisplay; local: *; };
-          EOF
-          cat > build/step174/proxy/proxy.ld <<'EOF'
-          PHDRS { code PT_LOAD FLAGS(5); dynamic PT_DYNAMIC FLAGS(4); }
-          SECTIONS {
-           . = SIZEOF_HEADERS;
-           .text : { *(ER_RO) } :code
-           .dynsym : { *(.dynsym) } :code
-           .gnu.version : { *(.gnu.version) } :code
-           .gnu.version_d : { *(.gnu.version_d) } :code
-           .hash : { *(.hash) } :code
-           .dynstr : { *(.dynstr) } :code
-           .dynamic : { *(.dynamic) } :code :dynamic
-           /DISCARD/ : { *(.comment) *(.ARM.attributes) }
-          }
-          EOF
-          cmake -S build/step174/proxy -B build/step174/proxy-build -G Ninja \\
-            -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN_FILE" \\
-            -DSYMBIAN_SDK_PREFIX="$MODERN_ROOT" \\
-            -DSYMBIAN_TARGET_ARCH=armv5t -DCMAKE_BUILD_TYPE=Release
-          cmake --build build/step174/proxy-build --target generate_proxy
-          mkdir -p build/step174/proxy
-          cp build/step174/proxy-build/libgles_cm.dso build/step174/proxy/libgles_cm.dso
-          echo "Generated combined import proxy: $(stat -c%s build/step174/proxy/libgles_cm.dso) bytes"
       - name: Export Step169 GDI control source
         shell: bash
         run: |
@@ -137,7 +81,7 @@ jobs:
           gh release create "$tag" stage/ShadowkeyStep174GLESImportOnly.exe \
             --repo "$GITHUB_REPOSITORY" \
             --title "Shadowkey Step174 GLES import-only control test E32" \
-            --notes "Step169 GDI UI with a forced libegl.dll import relocation. The eglGetDisplay function is referenced but never called; no EGL initialization or GLES calls."
+            --notes "Step169 GDI UI with a forced import of eglGetDisplay ordinal 14 from the S60 OpenGL ES 1.1 combined library libgles_cm.dll. The EGL function is never called."
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
   package-sis:
@@ -210,7 +154,7 @@ jobs:
           $tag = "shadowkey-step174-sis-$env:GITHUB_RUN_ID"
           $versionedSis = "stage/ShadowkeyStep174GLESImportOnly-$env:GITHUB_RUN_ID.sis"
           $hash = (Get-FileHash $versionedSis -Algorithm SHA256).Hash
-          gh release create $tag $versionedSis --repo $env:GITHUB_REPOSITORY --title "Shadowkey Step174 GLES import-only control test SIS" --notes "Install on Nokia N95 / S60 3rd Edition FP1. Step173 EGL import-only control build. The GDI interface is unchanged; eglGetDisplay is imported and referenced but never called. Arrow keys activate the five UI segments; Escape exits. SHA256: $hash"
+          gh release create $tag $versionedSis --repo $env:GITHUB_REPOSITORY --title "Shadowkey Step174 GLES import-only control test SIS" --notes "Install on Nokia N95 / S60 3rd Edition FP1. Step174 uses the S60 FP1 combined libgles_cm.dll import contract. It references eglGetDisplay ordinal 14 but never calls it; the GDI interface is unchanged. Arrow keys activate the five UI segments; Escape exits. SHA256: $hash"
           if ($LASTEXITCODE -ne 0) { throw "GitHub release publication failed" }
 
       - name: Publish SIS and build logs as workflow artifact

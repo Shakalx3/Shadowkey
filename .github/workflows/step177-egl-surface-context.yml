@@ -51,7 +51,7 @@ jobs:
           gh release download v0.3.0 --repo hpnkv/symbian-platform \
             --pattern symbian_platform-0.3.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl --dir downloads
           python3 -m pip install downloads/symbian_platform-0.3.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl
-          printf 'EXPORTS\neglChooseConfig @ 1 NONAME\neglCreateContext @ 3 NONAME\neglCreateWindowSurface @ 6 NONAME\neglGetDisplay @ 14 NONAME\neglInitialize @ 17 NONAME\neglMakeCurrent @ 18 NONAME\n' > stage/libgles_cm.def
+          printf 'EXPORTS\neglChooseConfig @ 1 NONAME\neglCreateContext @ 3 NONAME\neglCreateWindowSurface @ 6 NONAME\neglChooseConfig @ 1 NONAME\neglCreateContext @ 3 NONAME\neglCreateWindowSurface @ 6 NONAME\neglGetDisplay @ 14 NONAME\neglInitialize @ 17 NONAME\neglMakeCurrent @ 18 NONAME\neglMakeCurrent @ 18 NONAME\n' > stage/libgles_cm.def
           export PATH="$PWD/modern/bin:$PATH"
           python3 - <<'PY'
           from pathlib import Path
@@ -72,15 +72,15 @@ jobs:
             -DSYMBIAN_RUNTIME_LEGACY_EKA2=ON \
             -DSTEP177_PROXY="$GITHUB_WORKSPACE/stage/proxy/libgles_cm.dso" \
             -DCMAKE_BUILD_TYPE=Release
-          cmake --build build/step177 --target ShadowkeyStep177EGLGetDisplay_e32 --parallel 2
-          exe=$(find build/step177 -type f -name ShadowkeyStep177EGLGetDisplay.exe -print -quit)
+          cmake --build build/step177 --target ShadowkeyStep177EGLSurfaceContext_e32 --parallel 2
+          exe=$(find build/step177 -type f -name ShadowkeyStep177EGLSurfaceContext.exe -print -quit)
           test -s "$exe"
           mkdir -p stage
-          cp "$exe" stage/ShadowkeyStep177EGLGetDisplay.exe
+          cp "$exe" stage/ShadowkeyStep177EGLSurfaceContext.exe
           python3 - <<'PY'
           import struct
           from pathlib import Path
-          p=Path("stage/ShadowkeyStep177EGLGetDisplay.exe")
+          p=Path("stage/ShadowkeyStep177EGLSurfaceContext.exe")
           b=p.read_bytes()
           assert b[0x10:0x14] == b"EPOC", "not an E32 image"
           uid1,uid2,uid3=struct.unpack_from("<III",b)
@@ -97,7 +97,7 @@ jobs:
         run: |
           set -euo pipefail
           tag="shadowkey-step177-e32-$GITHUB_RUN_ID"
-          gh release create "$tag" stage/ShadowkeyStep177EGLGetDisplay.exe \
+          gh release create "$tag" stage/ShadowkeyStep177EGLSurfaceContext.exe \
             --repo "$GITHUB_REPOSITORY" \
             --title "Shadowkey Step177 EGL surface/context E32" \
             --notes "Step174 GDI baseline with a single eglGetDisplay(EGL_DEFAULT_DISPLAY) followed by eglInitialize call after the user presses the center key. Center square: red=display/init failure, orange=config failure, yellow=window-surface failure, blue=context failure, green=eglMakeCurrent success. No GLES drawing is attempted."
@@ -115,7 +115,7 @@ jobs:
           E32_TAG: ${{ needs.build-e32.outputs.e32_tag }}
         run: |
           New-Item -ItemType Directory -Force stage,sdk | Out-Null
-          gh release download $env:E32_TAG --repo $env:GITHUB_REPOSITORY --pattern ShadowkeyStep177EGLGetDisplay.exe --dir stage
+          gh release download $env:E32_TAG --repo $env:GITHUB_REPOSITORY --pattern ShadowkeyStep177EGLSurfaceContext.exe --dir stage
           gh release download s60-sdk-3.1-fp1-20261108 --repo $env:GITHUB_REPOSITORY --pattern s60-sdk-devkit-core.tar.gz --dir sdk
           tar -xzf sdk/s60-sdk-devkit-core.tar.gz -C sdk
           $sdkRoot = Join-Path (Get-Location) "sdk"
@@ -131,15 +131,15 @@ jobs:
         shell: pwsh
         run: |
           $out = Join-Path (Get-Location) "stage"
-          $rss = Join-Path (Get-Location) "source_bundle/host/step177/ShadowkeyStep177EGLInitialize_reg.rss"
+          $rss = Join-Path (Get-Location) "source_bundle/host/step177/ShadowkeyStep177EGLSurfaceContext_reg.rss"
           $include = Join-Path (Get-Location) "sdk/Epoc32/include"
           $env:PATH = "$env:EPOCRC_DIR;$env:PATH"
           Push-Location $out
           try {
-            & $env:EPOCRC -v -u "-I$include" "-t$out" $rss "-oShadowkeyStep177EGLGetDisplay_reg.rsc" "-hShadowkeyStep177EGLGetDisplay_reg.rsg" 2>&1 | Tee-Object -FilePath epocrc.log
+            & $env:EPOCRC -v -u "-I$include" "-t$out" $rss "-oShadowkeyStep177EGLSurfaceContext_reg.rsc" "-hShadowkeyStep177EGLSurfaceContext_reg.rsg" 2>&1 | Tee-Object -FilePath epocrc.log
             if ($LASTEXITCODE -ne 0) { throw "epocrc failed with exit code $LASTEXITCODE" }
           } finally { Pop-Location }
-          if (!(Test-Path stage/ShadowkeyStep177EGLGetDisplay_reg.rsc)) { throw "Registration RSC missing" }
+          if (!(Test-Path stage/ShadowkeyStep177EGLSurfaceContext_reg.rsc)) { throw "Registration RSC missing" }
       - name: Create S60 3rd Edition FP1 SIS
         shell: pwsh
         run: |
@@ -148,14 +148,14 @@ jobs:
             '[0x102032BE], 0, 0, 0, {"S60 3rd Edition FP1"}'
             '%{"OpenAI"}'
             ':"OpenAI"'
-            '"stage/ShadowkeyStep177EGLGetDisplay.exe" - "!:\sys\bin\ShadowkeyStep177EGLGetDisplay.exe"'
-            '"stage/ShadowkeyStep177EGLGetDisplay_reg.rsc" - "!:\private\10003a3f\import\apps\ShadowkeyStep177EGLGetDisplay_reg.rsc"'
-          ) | Set-Content stage/ShadowkeyStep177EGLGetDisplay.pkg -Encoding ascii
-          & $env:MAKESIS -v stage/ShadowkeyStep177EGLGetDisplay.pkg stage/ShadowkeyStep177EGLGetDisplay.sis
+            '"stage/ShadowkeyStep177EGLSurfaceContext.exe" - "!:\sys\bin\ShadowkeyStep177EGLSurfaceContext.exe"'
+            '"stage/ShadowkeyStep177EGLSurfaceContext_reg.rsc" - "!:\private\10003a3f\import\apps\ShadowkeyStep177EGLSurfaceContext_reg.rsc"'
+          ) | Set-Content stage/ShadowkeyStep177EGLSurfaceContext.pkg -Encoding ascii
+          & $env:MAKESIS -v stage/ShadowkeyStep177EGLSurfaceContext.pkg stage/ShadowkeyStep177EGLSurfaceContext.sis
           if ($LASTEXITCODE -ne 0) { throw "makesis failed" }
-          if (!(Test-Path stage/ShadowkeyStep177EGLGetDisplay.sis)) { throw "SIS was not generated" }
-          $versionedSis = "stage/ShadowkeyStep177EGLGetDisplay-$env:GITHUB_RUN_ID.sis"
-          Copy-Item stage/ShadowkeyStep177EGLGetDisplay.sis $versionedSis
+          if (!(Test-Path stage/ShadowkeyStep177EGLSurfaceContext.sis)) { throw "SIS was not generated" }
+          $versionedSis = "stage/ShadowkeyStep177EGLSurfaceContext-$env:GITHUB_RUN_ID.sis"
+          Copy-Item stage/ShadowkeyStep177EGLSurfaceContext.sis $versionedSis
           $hash = (Get-FileHash $versionedSis -Algorithm SHA256).Hash
           "SIS SHA256: $hash"
           "SIS bytes: $((Get-Item $versionedSis).Length)"
@@ -166,7 +166,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = "shadowkey-step177-sis-$env:GITHUB_RUN_ID"
-          $versionedSis = "stage/ShadowkeyStep177EGLGetDisplay-$env:GITHUB_RUN_ID.sis"
+          $versionedSis = "stage/ShadowkeyStep177EGLSurfaceContext-$env:GITHUB_RUN_ID.sis"
           $hash = (Get-FileHash $versionedSis -Algorithm SHA256).Hash
           gh release create $tag $versionedSis --repo $env:GITHUB_REPOSITORY --title "Shadowkey Step177 EGL config, window surface and context test SIS" --notes "Install on Nokia N95 / S60 3rd Edition FP1. The GDI interface appears first. Press the center key once to call EGL display initialization, config selection, window surface and context creation/make-current from libgles_cm.dll. Center square turns green only if eglInitialize succeeds; red means display acquisition or initialization failed. SHA256: $hash"
           if ($LASTEXITCODE -ne 0) { throw "GitHub release publication failed" }
@@ -176,9 +176,9 @@ jobs:
         with:
           name: shadowkey-step177-egl-initialize
           path: |
-            stage/ShadowkeyStep177EGLGetDisplay-*.sis
-            stage/ShadowkeyStep177EGLGetDisplay.exe
-            stage/ShadowkeyStep177EGLGetDisplay.pkg
+            stage/ShadowkeyStep177EGLSurfaceContext-*.sis
+            stage/ShadowkeyStep177EGLSurfaceContext.exe
+            stage/ShadowkeyStep177EGLSurfaceContext.pkg
             stage/epocrc.log
           if-no-files-found: warn
           retention-days: 90

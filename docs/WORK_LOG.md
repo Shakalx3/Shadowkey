@@ -305,3 +305,19 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - Step174 sources: `source_bundle/host/step174/`; workflow: `.github/workflows/step174-gles-import-only.yml`.
 - Source commits include `77cee7662ea419543d0fac310c6211f998ceec6b` (probe), `6c1531a1dc37734e8f2f523596649284c8a5b378` (CMake), and `0efce6e856833568a286059a7695f25388c14b73` (workflow correction).
 - Latest corrected workflow run `48240389497` was queued/in progress at the time of this note: https://github.com/Shakalx3/Shadowkey/actions/runs/48240389497. Build/release/device status pending.
+
+
+### Step174 — correct combined S60 GLES import package published
+
+- The first Step174 workflow revision failed because a temporary proxy-generation step passed an incorrectly quoted linker version-script path. This was removed; the proxy is now generated directly by the project's CMake subdirectory.
+- Corrected workflow run `48240531682` completed successfully; both E32 build and SIS packaging/publication succeeded:
+  https://github.com/Shakalx3/Shadowkey/actions/runs/48240531682
+- Verified release:
+  https://github.com/Shakalx3/Shadowkey/releases/tag/shadowkey-step174-sis-48240531682
+- Verified SIS: `ShadowkeyStep174GLESImportOnly-48240531682.sis`, 27,088 bytes.
+- Direct download:
+  https://github.com/Shakalx3/Shadowkey/releases/download/shadowkey-step174-sis-48240531682/ShadowkeyStep174GLESImportOnly-48240531682.sis
+- SHA-256: `0563578e3d06d6faf1afa1ab125149b4b18f5cf84e24d9ca0a937b1f9648b2d3`.
+- Downloaded and inspected workflow artifact E32: 41,304 bytes, UID3 `0xE000BEFA`; it imports `libgles_cm.dll` and contains the `eglGetDisplay` import symbol. It does not import `libegl.dll` or `libglesv1_cm.dll`.
+- The custom import proxy exports only `eglGetDisplay` at ordinal 14, based on the reconstructed Nokia 5320 libgles_cm ROM export table. This is a loader-only probe; the EGL call is guarded by a volatile false value and is never executed. The exact ordinal should still be independently confirmed against the user's RM-320 v35 firmware before any call is made.
+- Device test: pending. The user should install and launch Step174 only; if the known GDI UI appears, that demonstrates the N95 can resolve the combined `libgles_cm.dll` import and strongly confirms the earlier DLL-name mismatch.

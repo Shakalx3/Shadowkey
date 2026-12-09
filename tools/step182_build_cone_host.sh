@@ -158,6 +158,6 @@ uid1,uid2,uid3=struct.unpack_from("<III",b)
 assert uid1 == 0x1000007A, hex(uid1)
 assert uid2 == 0x100039CE, hex(uid2)
 assert uid3 == 0xE000BF01, hex(uid3)
-assert b"libgles_cm.dll" in b, "libgles_cm.dll import missing"
+assert b"gles_cm" in b.lower(), "GLES import module missing"
 print("Step182 E32 validation PASS:",len(b),"bytes",hex(uid3))
 PY

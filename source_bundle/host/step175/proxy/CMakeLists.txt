@@ -1,13 +1,13 @@
-cmake_minimum_required(VERSION 3.28)
-project(libgles_cm_proxy LANGUAGES ASM)
-add_library(generate_libgles_cm_proxy OBJECT exports.S)
-set_target_properties(generate_libgles_cm_proxy PROPERTIES POSITION_INDEPENDENT_CODE ON)
+add_library(gles_cm_proxy_words OBJECT exports.S)
+set(proxy_file "${CMAKE_BINARY_DIR}/proxy/libgles_cm.dso")
 add_custom_command(
-  OUTPUT "${CMAKE_BINARY_DIR}/proxy/libgles_cm.dso"
-  COMMAND "${CMAKE_LINKER}" -shared -T "${CMAKE_CURRENT_SOURCE_DIR}/proxy.ld"
-          --version-script=${CMAKE_CURRENT_SOURCE_DIR}/exports.map
-          -o "${CMAKE_BINARY_DIR}/proxy/libgles_cm.dso"
-          "${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/generate_libgles_cm_proxy.dir/exports.S.o"
-  DEPENDS generate_libgles_cm_proxy exports.map proxy.ld
-  VERBATIM)
-add_custom_target(generate_libgles_cm_proxy DEPENDS "${CMAKE_BINARY_DIR}/proxy/libgles_cm.dso")
+  OUTPUT "${proxy_file}"
+  COMMAND "${CMAKE_LINKER}" -m armelf -shared --hash-style=sysv --build-id=none
+    --soname=libgles_cm.dso
+    --version-script=${CMAKE_CURRENT_SOURCE_DIR}/exports.map
+    -T "${CMAKE_CURRENT_SOURCE_DIR}/proxy.ld"
+    $<TARGET_OBJECTS:gles_cm_proxy_words>
+    -o "${proxy_file}"
+  DEPENDS gles_cm_proxy_words exports.map proxy.ld
+  COMMAND_EXPAND_LISTS VERBATIM)
+add_custom_target(generate_libgles_cm_proxy DEPENDS "${proxy_file}")

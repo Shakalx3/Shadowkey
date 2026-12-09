@@ -147,8 +147,8 @@ jobs:
             '[0x102032BE], 0, 0, 0, {"S60 3rd Edition FP1"}'
             '%{"OpenAI"}'
             ':"OpenAI"'
-            '"stage/ShadowkeyStep175EGLGetDisplay.exe" - "!:\\sys\\bin\\ShadowkeyStep175EGLGetDisplay.exe"'
-            '"stage/ShadowkeyStep175EGLGetDisplay_reg.rsc" - "!:\\private\\10003a3f\\import\\apps\\ShadowkeyStep175EGLGetDisplay_reg.rsc"'
+            '"stage/ShadowkeyStep175EGLGetDisplay.exe" - "!:\sys\bin\\ShadowkeyStep175EGLGetDisplay.exe"'
+            '"stage/ShadowkeyStep175EGLGetDisplay_reg.rsc" - "!:\private\10003a3f\import\apps\\ShadowkeyStep175EGLGetDisplay_reg.rsc"'
           ) | Set-Content stage/ShadowkeyStep175EGLGetDisplay.pkg -Encoding ascii
           & $env:MAKESIS -v stage/ShadowkeyStep175EGLGetDisplay.pkg stage/ShadowkeyStep175EGLGetDisplay.sis
           if ($LASTEXITCODE -ne 0) { throw "makesis failed" }

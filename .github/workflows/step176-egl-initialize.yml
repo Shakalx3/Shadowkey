@@ -1,4 +1,5 @@
 name: Shadowkey Step176 deferred eglInitialize test — ARMv5 SIS
+# Re-run after transient GitHub release API rate limiting.
 
 on:
   push:

@@ -413,3 +413,28 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - SHA-256: `497a4c4d93b11cfcc5c4aa53739adafbf045dcccddaf81d927bccd17154a2131`; matches both the packaging job log and GitHub release asset digest.
 - Build and SIS publication are verified. Physical Nokia N95 test remains **pending**; the import ordinals for config/surface/context/make-current and the native `RWindow` handle assumption are not yet confirmed on the device.
 - Next: install this SIS on the RM-320, launch, press the center key once, and report the center square color.
+
+## 2026-12-09 — Step178 device result and Step179 build investigation
+
+### Step178 — EGL config selection confirmed on device
+
+- User tested Step178 on the Nokia N95 RM-320 and confirmed that pressing the center key turns the center square green.
+- Step178 executes the previously confirmed eglGetDisplay + eglInitialize sequence, then eglChooseConfig.
+- This is evidence that EGL config selection returned at least one matching config on the physical device. It does not yet establish that a native window surface or EGL context can be created.
+- Retain Step178 as the known-good diagnostic baseline.
+
+### Step179 — surface/context diagnostic: first CI attempt failed before SIS packaging
+
+- Inspected the latest main commit and Step179 source/workflow after the Step178 device result.
+- Step179 source is under source_bundle/host/step179/; workflow is .github/workflows/step179-egl-surface-context.yml.
+- Intended test sequence: eglGetDisplay, eglInitialize, eglChooseConfig, eglCreateWindowSurface using the live Symbian RWindow, eglCreateContext, and eglMakeCurrent. No GLES drawing is attempted yet.
+- GitHub Actions run 48277742588: https://github.com/Shakalx3/Shadowkey/actions/runs/48277742588
+- The ARMv5 E32 compile and link completed, but the workflow failed in its post-build E32 validation step. The executable generated UID3 0xE000BEFD, while the workflow expected 0xE000BEFF.
+- Root cause: Step179 CMake currently declares UID3 0xE000BEFD, reusing the Step177 UID, while the Step179 workflow validation expects 0xE000BEFF. This is a source/workflow metadata mismatch, not a C++ compilation failure.
+- The E32 publication step was skipped; the Windows SIS packaging job was also skipped. No Step179 SIS was produced or published. Do not ask the user to install a Step179 package from this failed run.
+- The current Step179 source combines all remaining EGL stages into one center-key action. Before device testing, keep the known-good GDI UI and ensure the result color uniquely identifies the first failing stage.
+- Next action: correct the UID3 mismatch consistently (use a fresh UID not used by Step177/178), inspect the EGL import ordinals against the confirmed S60 FP1 combined libgles_cm.dll contract, rerun CI, and verify both E32 and SIS artifacts before requesting a device test.
+
+### Work-log requirement
+
+- Continue updating this docs/WORK_LOG.md file for every meaningful source investigation/change, build attempt, release, and physical-device result. Keep failed attempts and their causes; never describe a failed or unverified build as complete.

@@ -77,6 +77,12 @@ jobs:
                           break
           print(f"Created {aliases} case-normalized aliases from {len(headers)} S60 SDK headers.")
           PY
+          # Normalize legacy E32 import DSOs so modern LLD accepts their ELF string tables.
+          for name in eikcore apparc; do
+            dso="$S60_SDK_INCLUDE_ROOT/../release/armv5/lib/$name.dso"
+            test -s "$dso"
+            patchelf --set-soname "$name.dso" "$dso"
+          done
           echo "S60_SDK_INCLUDE_ROOT=$S60_SDK_INCLUDE_ROOT" >> "$GITHUB_ENV"
           toolchain_file=$(find modern -path '*/cmake/symbian-arm.cmake' -print -quit)
           test -n "$toolchain_file"
@@ -94,7 +100,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y ninja-build
+          sudo apt-get install -y ninja-build patchelf
           mkdir -p stage/proxy
           wheel="symbian_platform-0.3.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl"
           base="https://github.com/$GITHUB_REPOSITORY/releases/download/shadowkey-toolchain-v0.3.0"

@@ -42,6 +42,15 @@ export PATH="$BIN_DIR:$PATH"
 export LD_LIBRARY_PATH="$BIN_DIR/../lib:$BIN_DIR/../lib32:${LD_LIBRARY_PATH:-}"
 "$CXX" --version | head -n1
 
+# Rebuild the EGL import proxy with the same EABI4 toolchain as the S60 target.
+# The modern Clang proxy is EABI5 and cannot be mixed into this GCCE image.
+PROXY_SOURCE="$GITHUB_WORKSPACE/stage/proxy/source"
+test -s "$PROXY_SOURCE/exports.S"
+"$CXX" -march=armv5te -marm -c "$PROXY_SOURCE/exports.S" -o "$OUT/libgles_cm_proxy.o"
+"$LD" -m armelf -shared --hash-style=sysv --build-id=none \
+  --soname=libgles_cm.dso --version-script="$PROXY_SOURCE/exports.map" \
+  -T "$PROXY_SOURCE/proxy.ld" "$OUT/libgles_cm_proxy.o" -o "$OUT/libgles_cm.dso"
+
 # Give the old E32 import libraries their exact module SONAME where absent.
 for name in euser eikcore cone; do
   dso="$LIB/$name.dso"
@@ -64,7 +73,7 @@ p.write_text(p.read_text(encoding="latin-1").replace(chr(92), "/"), encoding="la
 PY
 
 # The GLES import proxy is generated from the verified ordinal contract.
-cp "$GLES_PROXY" "$LIB/libgles_cm.dso"
+cp "$OUT/libgles_cm.dso" "$LIB/libgles_cm.dso"
 
 SRC="$GITHUB_WORKSPACE/source_bundle/host/step182"
 COMMON_FLAGS=(

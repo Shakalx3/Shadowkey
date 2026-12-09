@@ -404,5 +404,12 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - The window-surface call passes the address of the live Symbian `RWindow` as `EGLNativeWindowType`; this is the critical native-window integration assumption being tested.
 - Added workflow `.github/workflows/step177-egl-surface-context.yml`. Corrected generated target, executable, registration resource and SIS filenames before allowing the workflow to run.
 - Source/workflow commits: initial Step177 files `f4ad8b368813af1cb37f8d85865befa5669db5ae` through `ca8ad5804cff227c579a2dbfa039b8145159ae07`.
-- Build, SIS publication and physical N95 result: pending.
-- Next: verify CI, package contents and exact release asset; only then provide the installer for the user's N95.
+- First CI attempt exposed duplicate DEF ordinals in the generated import list; corrected the workflow. The next attempt hit a transient GitHub API rate limit while downloading the toolchain asset; rerunning the failed build job succeeded.
+- Final GitHub Actions run `48267978649` completed with conclusion **success**; both `build-e32` and `package-sis` jobs succeeded:
+  https://github.com/Shakalx3/Shadowkey/actions/runs/48267978649
+- Verified release: https://github.com/Shakalx3/Shadowkey/releases/tag/shadowkey-step177-sis-48267978649
+- Verified SIS asset: `ShadowkeyStep177EGLSurfaceContext-48267978649.sis`, 27,408 bytes.
+- Direct download: https://github.com/Shakalx3/Shadowkey/releases/download/shadowkey-step177-sis-48267978649/ShadowkeyStep177EGLSurfaceContext-48267978649.sis
+- SHA-256: `497a4c4d93b11cfcc5c4aa53739adafbf045dcccddaf81d927bccd17154a2131`; matches both the packaging job log and GitHub release asset digest.
+- Build and SIS publication are verified. Physical Nokia N95 test remains **pending**; the import ordinals for config/surface/context/make-current and the native `RWindow` handle assumption are not yet confirmed on the device.
+- Next: install this SIS on the RM-320, launch, press the center key once, and report the center square color.

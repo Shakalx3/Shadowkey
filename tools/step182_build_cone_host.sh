@@ -90,33 +90,17 @@ echo "Compiling Eikon/CONE host and incremental EGL Window Server probe"
 "$CXX" "${COMMON_FLAGS[@]}" -c "$SRC/app.cc" -o "$OUT/step182_app.o"
 "$CXX" "${COMMON_FLAGS[@]}" -c "$SRC/window_server.cc" -o "$OUT/step182_window_server.o"
 
-echo "Linking with the Symbian GCCE application startup and runtime"
-EPOCARCH="$SDK_ROOT/Epoc32/release/armv5"
-if [ -f "$EPOCARCH/urel/eexe.lib" ]; then
-  EPOC_CONFIG=urel
-else
-  EPOC_CONFIG=udeb
-fi
-test -f "$EPOCARCH/$EPOC_CONFIG/eexe.lib"
-test -f "$EPOCARCH/$EPOC_CONFIG/usr2_2.lib"
-test -f "$EPOCARCH/$EPOC_CONFIG/ecrt0.lib"
-
-"$CXX" -march=armv5te -marm -mapcs -nostdlib \
-  -Wl,--target1-abs -Wl,--no-undefined \
-  -Wl,-Ttext,0x8000 -Wl,-Tdata,0x400000 \
-  -Wl,--default-symver \
-  -Wl,--soname,"ShadowkeyStep182ConeEGL{000a0000}.exe" \
-  -Wl,--entry,_E32Startup -Wl,-u,_E32Startup \
-  "$EPOCARCH/$EPOC_CONFIG/eexe.lib" \
-  -shared -g -o "$OUT/ShadowkeyStep182ConeEGL.elf" \
+echo "Linking Eikon/CONE host with Symbian ARMv5 code/data segments"
+"$LD" --target1-abs --no-undefined \
+  -Ttext 0x8000 -Tdata 0x400000 \
+  --default-symver --soname="ShadowkeyStep182ConeEGL{000a0000}.exe" \
+  -e E32Main -shared -o "$OUT/ShadowkeyStep182ConeEGL.elf" \
   "$OUT/step182_app.o" "$OUT/step182_window_server.o" \
-  -Wl,"(" "$EPOCARCH/$EPOC_CONFIG/usr2_2.lib" \
-  "$EPOCARCH/$EPOC_CONFIG/ecrt0.lib" -Wl,"-)" \
   "$LIB/estlib.dso" "$LIB/euser.dso" "$LIB/apparc.dso" \
   "$LIB/eikcore.dso" "$LIB/cone.dso" "$LIB/ws32.dso" "$LIB/gdi.dso" \
   "$LIB/dfpaeabi.dso" "$LIB/dfprvct2_2.dso" "$LIB/drtaeabi.dso" \
   "$LIB/scppnwdl.dso" "$LIB/drtrvct2_2.dso" "$LIB/libgles_cm.dso" \
-  -lsupc++ -lgcc
+  -L"$BIN_DIR/../lib/gcc/arm-none-symbianelf/3.4.3" -lsupc++ -lgcc
 
 # Build the portable E32 converter used by the earlier verified EKA2 host path.
 if [ ! -d "$ELF2E32_SRC/.git" ]; then

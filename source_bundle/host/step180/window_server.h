@@ -1,1 +1,4 @@
-#ifndef SHADOWKEY_WINDOW_SERVER_H_\n#define SHADOWKEY_WINDOW_SERVER_H_\nint GuiWindowServerMain();\n#endif\n
+#ifndef SHADOWKEY_WINDOW_SERVER_H_
+#define SHADOWKEY_WINDOW_SERVER_H_
+int GuiWindowServerMain();
+#endif

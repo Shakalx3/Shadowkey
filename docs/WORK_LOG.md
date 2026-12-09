@@ -229,3 +229,13 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - Reported on-device failure: Step171, which invokes `eglGetDisplay` before showing the GDI interface.
 - Pending: Step172, which defers that single call until after the GDI UI is displayed and the center key is pressed.
 - Next action: obtain the Step172 physical-device result. If the GDI interface appears, ask the user to press the center key once and report whether the status changes to `OK`, `NO DISPLAY`, or the app becomes unresponsive. Do not proceed to `eglInitialize` until this result is known.
+
+
+### Step 172 — physical device retest: application still does not launch
+
+- User tested the published Step172 SIS on the Nokia N95.
+- Result: the application icon is present, but it is inactive and the application does not start. No GDI interface is shown.
+- This result is distinct from a visible interface freezing after the center-key EGL test: the UI never becomes visible.
+- The intended deferred EGL call is located in the center-key event handler, after `gStep172FirstDrawDone` becomes true. Therefore the device result does not establish that the `eglGetDisplay` call itself was executed.
+- Current conclusion: Step172 fails before the planned runtime EGL test can be observed. The successful CI build/package is not evidence of runtime launch.
+- Next investigation: compare the Step172 E32/SIS package and generated import/startup code against known-good Step169 and Step170. Pay particular attention to E32 imports, executable metadata, UID/registration resources, and any code emitted for the deferred EGL call. Do not proceed to `eglInitialize`.

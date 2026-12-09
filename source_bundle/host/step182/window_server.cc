@@ -2,6 +2,7 @@
 #include <w32std.h>
 #include <e32keys.h>
 #include <gdi.h>
+#include <eikenv.h>
 #include <EGL/egl.h>
 #include "model.h"
 
@@ -100,10 +101,10 @@ TInt RunWindow(RWsSession& s, CWsScreenDevice& screen, CWindowGc& gc) {
     if(size.iWidth<120 || size.iHeight<160 || size.iWidth>8192 || size.iHeight>8192)
         return KErrNotSupported;
     RWindowGroup group(s);
-    TInt err=group.Construct(1,ETrue);
+    TInt err=group.Construct(3,ETrue);
     if(err!=KErrNone) return err;
     RWindow w(s);
-    err=w.Construct(group,2);
+    err=w.Construct(group,4);
     if(err!=KErrNone) { group.Close(); return err; }
     const Layout layout=shadowkey_gui::MakeLayout(size.iWidth,size.iHeight);
     Model m;
@@ -138,7 +139,7 @@ TInt RunWindow(RWsSession& s, CWsScreenDevice& screen, CWindowGc& gc) {
             if(redraws.Int()!=KErrNone) { err=redraws.Int(); break; }
             TWsRedrawEvent r;
             s.GetRedraw(r);
-            if(r.Handle()==2) {
+            if(r.Handle()==4) {
                 w.BeginRedraw(r.Rect());
                 gc.Activate(w);
                 Draw(&gc,layout,m);
@@ -161,20 +162,17 @@ TInt RunWindow(RWsSession& s, CWsScreenDevice& screen, CWindowGc& gc) {
 }
 
 int GuiWindowServerMain() {
-    CTrapCleanup* c=CTrapCleanup::New();
-    if(!c) return KErrNoMemory;
-    RWsSession s;
-    TInt r=s.Connect();
+    // Use the same Window Server session owned by the active Eikon/CONE
+    // environment; EGL's Symbian backend obtains its session from that env.
+    CEikonEnv* env=CEikonEnv::Static();
+    if(!env) return KErrNotReady;
+    RWsSession& s=env->WsSession();
+    CWsScreenDevice screen(s);
+    TInt r=screen.Construct();
     if(r==KErrNone) {
-        CWsScreenDevice screen(s);
-        r=screen.Construct();
-        if(r==KErrNone) {
-            CWindowGc gc(&screen);
-            r=gc.Construct();
-            if(r==KErrNone) r=RunWindow(s,screen,gc);
-        }
-        s.Close();
+        CWindowGc gc(&screen);
+        r=gc.Construct();
+        if(r==KErrNone) r=RunWindow(s,screen,gc);
     }
-    delete c;
     return r;
 }

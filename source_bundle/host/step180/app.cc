@@ -1,1 +1,2 @@
-#include "window_server.h"\nint main(){return GuiWindowServerMain();}\n
+#include "window_server.h"
+int main(){return GuiWindowServerMain();}

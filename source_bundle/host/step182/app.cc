@@ -8,11 +8,6 @@
 #include <eikstart.h>
 #include "window_server.h"
 
-// Symbian EUSER owns allocations made by new(ELeave); provide the matching
-// global deallocator for deleting destructors emitted by this old GCCE ABI.
-void operator delete(void* aPtr) throw() { if (aPtr) User::Free(aPtr); }
-void operator delete[](void* aPtr) throw() { if (aPtr) User::Free(aPtr); }
-
 namespace {
 const TUid KShadowkeyStep182Uid = {static_cast<TInt32>(0xE000BF01u)};
 

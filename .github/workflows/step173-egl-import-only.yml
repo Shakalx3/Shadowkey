@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - ".github/workflows/step173-gdi-control.yml"
+      - ".github/workflows/step173-egl-import-only.yml"
       - "source_bundle/host/step173/**"
   workflow_dispatch:
 
@@ -81,7 +81,7 @@ jobs:
           gh release create "$tag" stage/ShadowkeyStep173EGLImportOnly.exe \
             --repo "$GITHUB_REPOSITORY" \
             --title "Shadowkey Step173 EGL import-only control test E32" \
-            --notes "Exact copy of the user-confirmed Step166 Window Server + GDI app; no EGL/GLES imports or calls."
+            --notes "Step169 GDI UI with a forced libegl.dll import relocation. The eglGetDisplay function is referenced but never called; no EGL initialization or GLES calls."
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
   package-sis:
@@ -154,14 +154,14 @@ jobs:
           $tag = "shadowkey-step173-sis-$env:GITHUB_RUN_ID"
           $versionedSis = "stage/ShadowkeyStep173EGLImportOnly-$env:GITHUB_RUN_ID.sis"
           $hash = (Get-FileHash $versionedSis -Algorithm SHA256).Hash
-          gh release create $tag $versionedSis --repo $env:GITHUB_REPOSITORY --title "Shadowkey Step173 EGL import-only control test SIS" --notes "Install on Nokia N95 / S60 3rd Edition FP1. Step173 EGL-import-only control build. Same source and startup path as the user-confirmed Step166. Arrow keys activate the five UI segments; Escape exits. SHA256: $hash"
+          gh release create $tag $versionedSis --repo $env:GITHUB_REPOSITORY --title "Shadowkey Step173 EGL import-only control test SIS" --notes "Install on Nokia N95 / S60 3rd Edition FP1. Step173 EGL import-only control build. The GDI interface is unchanged; eglGetDisplay is imported and referenced but never called. Arrow keys activate the five UI segments; Escape exits. SHA256: $hash"
           if ($LASTEXITCODE -ne 0) { throw "GitHub release publication failed" }
 
       - name: Publish SIS and build logs as workflow artifact
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: shadowkey-step173-gdi-control
+          name: shadowkey-step173-egl-import-only
           path: |
             stage/ShadowkeyStep173EGLImportOnly-*.sis
             stage/ShadowkeyStep173EGLImportOnly.exe

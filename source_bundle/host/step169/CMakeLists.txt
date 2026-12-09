@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.28)
+project(ShadowkeyStep169GDI LANGUAGES CXX ASM)
+include(SymbianApp)
+symbian_add_executable(ShadowkeyStep169GDI app.cc window_server.cc)
+target_compile_features(ShadowkeyStep169GDI PRIVATE cxx_std_20)
+target_compile_options(ShadowkeyStep169GDI PRIVATE -fno-exceptions -fno-rtti)
+target_link_libraries(ShadowkeyStep169GDI PRIVATE Symbian::WindowServer Symbian::Gdi)
+symbian_publish_executable(ShadowkeyStep169GDI UID3 0xE000BEF5)

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.28)
-project(ShadowkeyStep175EGLGetDisplay LANGUAGES CXX)
+project(ShadowkeyStep175EGLGetDisplay LANGUAGES CXX ASM)
 include(SymbianApp)
 
 if(NOT DEFINED STEP175_PROXY OR NOT EXISTS "${STEP175_PROXY}")

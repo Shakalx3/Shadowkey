@@ -1,4 +1,4 @@
-name: Shadowkey Step179 EGL config, window surface and context test — ARMv5 SIS
+name: Shadowkey Step179 EGL surface/context diagnostic — ARMv5 SIS
 # Re-run after transient GitHub release API rate limiting.
 
 on:
@@ -99,7 +99,7 @@ jobs:
           tag="shadowkey-step179-e32-$GITHUB_RUN_ID"
           gh release create "$tag" stage/ShadowkeyStep179EGLSurfaceContext.exe \
             --repo "$GITHUB_REPOSITORY" \
-            --title "Shadowkey Step179 EGL surface/context E32" \
+            --title "Shadowkey Step179 EGL surface/context diagnostic E32" \
             --notes "Step174 GDI baseline with a single eglGetDisplay(EGL_DEFAULT_DISPLAY) followed by eglInitialize call after the user presses the center key. Center square: red=display/init failure, orange=config failure, yellow=window-surface failure, blue=context failure, green=eglMakeCurrent success. No GLES drawing is attempted."
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
   package-sis:
@@ -168,7 +168,7 @@ jobs:
           $tag = "shadowkey-step179-sis-$env:GITHUB_RUN_ID"
           $versionedSis = "stage/ShadowkeyStep179EGLSurfaceContext-$env:GITHUB_RUN_ID.sis"
           $hash = (Get-FileHash $versionedSis -Algorithm SHA256).Hash
-          gh release create $tag $versionedSis --repo $env:GITHUB_REPOSITORY --title "Shadowkey Step179 EGL config, window surface and context test SIS" --notes "Install on Nokia N95 / S60 3rd Edition FP1. The GDI interface appears first. Press the center key once to call EGL display initialization, config selection, window surface and context creation/make-current from libgles_cm.dll. Center square turns green only if eglInitialize succeeds; red means display acquisition or initialization failed. SHA256: $hash"
+          gh release create $tag $versionedSis --repo $env:GITHUB_REPOSITORY --title "Shadowkey Step179 EGL surface/context diagnostic SIS" --notes "Install on Nokia N95 / S60 3rd Edition FP1. The GDI interface appears first. Press the center key once to call EGL display initialization, config selection, window surface and context creation/make-current from libgles_cm.dll. Center square: red=display/init failure; orange=no config; yellow=window-surface failure; blue=context failure; purple=eglMakeCurrent failure; green=eglMakeCurrent success. The test stops after context activation and does not issue GLES drawing calls. SHA256: $hash"
           if ($LASTEXITCODE -ne 0) { throw "GitHub release publication failed" }
       - name: Publish SIS and build logs as workflow artifact
         if: always()

@@ -77,7 +77,7 @@ cp "$OUT/libgles_cm.dso" "$LIB/libgles_cm.dso"
 
 SRC="$GITHUB_WORKSPACE/source_bundle/host/step182"
 COMMON_FLAGS=(
-  -march=armv5te -marm -O1 -fPIC -fno-exceptions -fno-rtti
+  -march=armv5te -marm -O1 -fno-exceptions -fno-rtti
   -fno-builtin -fshort-wchar
   -D__SYMBIAN32__ -D__EPOC32__ -D__GCCE__ -D__MARM__ -D__MARM_ARMV5__
   -D__MARM_THUMB__ -D__MARM_INTERWORK__ -D__EABI__ -D__EXE__ -D_UNICODE

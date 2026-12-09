@@ -5,7 +5,7 @@ on:
   push:
     branches: [main]
     paths:
-      - ".github/workflows/step180-egl-surface-context.yml"
+      - ".github/workflows/step180-egl-incremental.yml"
       - "source_bundle/host/step180/**"
   workflow_dispatch:
 
@@ -70,17 +70,17 @@ jobs:
             -DSYMBIAN_SDK_PREFIX="$MODERN_ROOT" \
             -DSYMBIAN_TARGET_ARCH=armv5t \
             -DSYMBIAN_RUNTIME_LEGACY_EKA2=ON \
-            -DSTEP179_PROXY="$GITHUB_WORKSPACE/stage/proxy/libgles_cm.dso" \
+            -DSTEP180_PROXY="$GITHUB_WORKSPACE/stage/proxy/libgles_cm.dso" \
             -DCMAKE_BUILD_TYPE=Release
-          cmake --build build/step180 --target ShadowkeyStep180EGLSurfaceContext_e32 --parallel 2
-          exe=$(find build/step180 -type f -name ShadowkeyStep180EGLSurfaceContext.exe -print -quit)
+          cmake --build build/step180 --target ShadowkeyStep180EGLIncremental_e32 --parallel 2
+          exe=$(find build/step180 -type f -name ShadowkeyStep180EGLIncremental.exe -print -quit)
           test -s "$exe"
           mkdir -p stage
-          cp "$exe" stage/ShadowkeyStep180EGLSurfaceContext.exe
+          cp "$exe" stage/ShadowkeyStep180EGLIncremental.exe
           python3 - <<'PY'
           import struct
           from pathlib import Path
-          p=Path("stage/ShadowkeyStep180EGLSurfaceContext.exe")
+          p=Path("stage/ShadowkeyStep180EGLIncremental.exe")
           b=p.read_bytes()
           assert b[0x10:0x14] == b"EPOC", "not an E32 image"
           uid1,uid2,uid3=struct.unpack_from("<III",b)
@@ -97,7 +97,7 @@ jobs:
         run: |
           set -euo pipefail
           tag="shadowkey-step180-e32-$GITHUB_RUN_ID"
-          gh release create "$tag" stage/ShadowkeyStep180EGLSurfaceContext.exe \
+          gh release create "$tag" stage/ShadowkeyStep180EGLIncremental.exe \
             --repo "$GITHUB_REPOSITORY" \
             --title "Shadowkey Step180 EGL incremental EGL diagnostic E32" \
             --notes "Step174 GDI baseline with a single eglGetDisplay(EGL_DEFAULT_DISPLAY) followed by eglInitialize call after the user presses the center key. Center square: red=display/init failure, orange=config failure, yellow=window-surface failure, blue=context failure, green=eglMakeCurrent success. No GLES drawing is attempted."
@@ -115,7 +115,7 @@ jobs:
           E32_TAG: ${{ needs.build-e32.outputs.e32_tag }}
         run: |
           New-Item -ItemType Directory -Force stage,sdk | Out-Null
-          gh release download $env:E32_TAG --repo $env:GITHUB_REPOSITORY --pattern ShadowkeyStep180EGLSurfaceContext.exe --dir stage
+          gh release download $env:E32_TAG --repo $env:GITHUB_REPOSITORY --pattern ShadowkeyStep180EGLIncremental.exe --dir stage
           gh release download s60-sdk-3.1-fp1-20261108 --repo $env:GITHUB_REPOSITORY --pattern s60-sdk-devkit-core.tar.gz --dir sdk
           tar -xzf sdk/s60-sdk-devkit-core.tar.gz -C sdk
           $sdkRoot = Join-Path (Get-Location) "sdk"
@@ -131,31 +131,31 @@ jobs:
         shell: pwsh
         run: |
           $out = Join-Path (Get-Location) "stage"
-          $rss = Join-Path (Get-Location) "source_bundle/host/step180/ShadowkeyStep180EGLSurfaceContext_reg.rss"
+          $rss = Join-Path (Get-Location) "source_bundle/host/step180/ShadowkeyStep180EGLIncremental_reg.rss"
           $include = Join-Path (Get-Location) "sdk/Epoc32/include"
           $env:PATH = "$env:EPOCRC_DIR;$env:PATH"
           Push-Location $out
           try {
-            & $env:EPOCRC -v -u "-I$include" "-t$out" $rss "-oShadowkeyStep180EGLSurfaceContext_reg.rsc" "-hShadowkeyStep180EGLSurfaceContext_reg.rsg" 2>&1 | Tee-Object -FilePath epocrc.log
+            & $env:EPOCRC -v -u "-I$include" "-t$out" $rss "-oShadowkeyStep180EGLIncremental_reg.rsc" "-hShadowkeyStep180EGLIncremental_reg.rsg" 2>&1 | Tee-Object -FilePath epocrc.log
             if ($LASTEXITCODE -ne 0) { throw "epocrc failed with exit code $LASTEXITCODE" }
           } finally { Pop-Location }
-          if (!(Test-Path stage/ShadowkeyStep180EGLSurfaceContext_reg.rsc)) { throw "Registration RSC missing" }
+          if (!(Test-Path stage/ShadowkeyStep180EGLIncremental_reg.rsc)) { throw "Registration RSC missing" }
       - name: Create S60 3rd Edition FP1 SIS
         shell: pwsh
         run: |
           @(
-            '#{"Shadowkey Step180 EGL Get Display"},(0xE000BF00),1,0,0,TYPE=SA'
+            '#{"Shadowkey Step180 EGL Incremental"},(0xE000BF00),1,0,0,TYPE=SA'
             '[0x102032BE], 0, 0, 0, {"S60 3rd Edition FP1"}'
             '%{"OpenAI"}'
             ':"OpenAI"'
-            '"stage/ShadowkeyStep180EGLSurfaceContext.exe" - "!:\sys\bin\ShadowkeyStep180EGLSurfaceContext.exe"'
-            '"stage/ShadowkeyStep180EGLSurfaceContext_reg.rsc" - "!:\private\10003a3f\import\apps\ShadowkeyStep180EGLSurfaceContext_reg.rsc"'
-          ) | Set-Content stage/ShadowkeyStep180EGLSurfaceContext.pkg -Encoding ascii
-          & $env:MAKESIS -v stage/ShadowkeyStep180EGLSurfaceContext.pkg stage/ShadowkeyStep180EGLSurfaceContext.sis
+            '"stage/ShadowkeyStep180EGLIncremental.exe" - "!:\sys\bin\ShadowkeyStep180EGLIncremental.exe"'
+            '"stage/ShadowkeyStep180EGLIncremental_reg.rsc" - "!:\private\10003a3f\import\apps\ShadowkeyStep180EGLIncremental_reg.rsc"'
+          ) | Set-Content stage/ShadowkeyStep180EGLIncremental.pkg -Encoding ascii
+          & $env:MAKESIS -v stage/ShadowkeyStep180EGLIncremental.pkg stage/ShadowkeyStep180EGLIncremental.sis
           if ($LASTEXITCODE -ne 0) { throw "makesis failed" }
-          if (!(Test-Path stage/ShadowkeyStep180EGLSurfaceContext.sis)) { throw "SIS was not generated" }
-          $versionedSis = "stage/ShadowkeyStep180EGLSurfaceContext-$env:GITHUB_RUN_ID.sis"
-          Copy-Item stage/ShadowkeyStep180EGLSurfaceContext.sis $versionedSis
+          if (!(Test-Path stage/ShadowkeyStep180EGLIncremental.sis)) { throw "SIS was not generated" }
+          $versionedSis = "stage/ShadowkeyStep180EGLIncremental-$env:GITHUB_RUN_ID.sis"
+          Copy-Item stage/ShadowkeyStep180EGLIncremental.sis $versionedSis
           $hash = (Get-FileHash $versionedSis -Algorithm SHA256).Hash
           "SIS SHA256: $hash"
           "SIS bytes: $((Get-Item $versionedSis).Length)"
@@ -166,9 +166,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = "shadowkey-step180-sis-$env:GITHUB_RUN_ID"
-          $versionedSis = "stage/ShadowkeyStep180EGLSurfaceContext-$env:GITHUB_RUN_ID.sis"
+          $versionedSis = "stage/ShadowkeyStep180EGLIncremental-$env:GITHUB_RUN_ID.sis"
           $hash = (Get-FileHash $versionedSis -Algorithm SHA256).Hash
-          gh release create $tag $versionedSis --repo $env:GITHUB_REPOSITORY --title "Shadowkey Step180 EGL incremental EGL diagnostic SIS" --notes "Install on Nokia N95 / S60 3rd Edition FP1. The GDI interface appears first. Press the center key once to call EGL display initialization, config selection, window separate surface, context and make-current calls from libgles_cm.dll. Center square: red=display/init failure; orange=no config; yellow=window-surface failure; blue=context failure; purple=eglMakeCurrent failure; green=eglMakeCurrent success. Each center-key press invokes only the next EGL stage. No GLES drawing calls are issued. SHA256: $hash"
+          gh release create $tag $versionedSis --repo $env:GITHUB_REPOSITORY --title "Shadowkey Step180 EGL incremental EGL diagnostic SIS" --notes "Install on Nokia N95 / S60 3rd Edition FP1. The GDI interface appears first. Each center-key press advances exactly one EGL stage. The first repeats the known-good display/init/config sequence; subsequent presses separately call eglCreateWindowSurface, eglCreateContext and eglMakeCurrent. No GLES drawing is attempted. Center square: red=display/init failure; orange=no config; yellow=window-surface failure; blue=context failure; purple=eglMakeCurrent failure; green=eglMakeCurrent success. Each center-key press invokes only the next EGL stage. No GLES drawing calls are issued. SHA256: $hash"
           if ($LASTEXITCODE -ne 0) { throw "GitHub release publication failed" }
       - name: Publish SIS and build logs as workflow artifact
         if: always()
@@ -176,9 +176,9 @@ jobs:
         with:
           name: shadowkey-step180-egl-initialize
           path: |
-            stage/ShadowkeyStep180EGLSurfaceContext-*.sis
-            stage/ShadowkeyStep180EGLSurfaceContext.exe
-            stage/ShadowkeyStep180EGLSurfaceContext.pkg
+            stage/ShadowkeyStep180EGLIncremental-*.sis
+            stage/ShadowkeyStep180EGLIncremental.exe
+            stage/ShadowkeyStep180EGLIncremental.pkg
             stage/epocrc.log
           if-no-files-found: warn
           retention-days: 90

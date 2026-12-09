@@ -34,7 +34,7 @@ void DrawDiagnostic(CWindowGc& gc, RWindow& window, const TSize& size,
     window.EndRedraw();
 }
 
-void DrawTriangle(TInt angle)
+void DrawTriangle(TInt angle, TInt width, TInt height)
 {
     static const GLfixed vertices[] = {
         0, 36045,
@@ -46,7 +46,7 @@ void DrawTriangle(TInt angle)
         0, 65536, 0, 65536,
         0, 0, 65536, 65536
     };
-    glViewport(0,0,240,320);
+    glViewport(0,0,width,height);
     glClearColorx(0x0800,0x0C00,0x1800,65536);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     glMatrixMode(GL_PROJECTION);
@@ -125,7 +125,7 @@ TInt RunWindow(RWsSession& session, CWsScreenDevice& screen, CWindowGc& gc)
                         stage=EMakeCurrent;
                         if(eglMakeCurrent(display,surface,surface,context)) {
                             stage=EGlesDraw;
-                            DrawTriangle(0);
+                            DrawTriangle(0,size.iWidth,size.iHeight);
                             glesReady=eglSwapBuffers(display,surface);
                         }
                     }
@@ -135,20 +135,17 @@ TInt RunWindow(RWsSession& session, CWsScreenDevice& screen, CWindowGc& gc)
     }
 
     if(!glesReady) {
-        const TDesC* label=&_LIT(KUnknown,"UNKNOWN");
-        switch(stage) {
-            case EGetDisplay: label=&_LIT(KGetDisplay,"eglGetDisplay"); break;
-            case EInitialize: label=&_LIT(KInitialize,"eglInitialize"); break;
-            case EChooseConfig: label=&_LIT(KChoose,"eglChooseConfig"); break;
-            case ECreateSurface: label=&_LIT(KSurface,"eglCreateWindowSurface"); break;
-            case ECreateContext: label=&_LIT(KContext,"eglCreateContext"); break;
-            case EMakeCurrent: label=&_LIT(KCurrent,"eglMakeCurrent"); break;
-            case EGlesDraw: label=&_LIT(KSwap,"GLES draw / eglSwapBuffers"); break;
-            default: break;
-        }
         TBuf<64> message;
-        message.Copy(_L("FAILED: "));
-        message.Append(*label);
+        switch(stage) {
+            case EGetDisplay: message.Copy(_L("FAILED: eglGetDisplay")); break;
+            case EInitialize: message.Copy(_L("FAILED: eglInitialize")); break;
+            case EChooseConfig: message.Copy(_L("FAILED: eglChooseConfig")); break;
+            case ECreateSurface: message.Copy(_L("FAILED: eglCreateWindowSurface")); break;
+            case ECreateContext: message.Copy(_L("FAILED: eglCreateContext")); break;
+            case EMakeCurrent: message.Copy(_L("FAILED: eglMakeCurrent")); break;
+            case EGlesDraw: message.Copy(_L("FAILED: GLES draw / swap")); break;
+            default: message.Copy(_L("FAILED: unknown stage")); break;
+        }
         DrawDiagnostic(gc,window,size,_L("STEP168 EGL TEST FAILED"),
                        message,EFalse);
     } else {
@@ -176,7 +173,7 @@ TInt RunWindow(RWsSession& session, CWsScreenDevice& screen, CWindowGc& gc)
             else if(key==EKeyRightArrow) angle+=10;
             else if(key==EKeyEnter || key==EKeyDevice3) angle=0;
             if(glesReady) {
-                DrawTriangle(angle);
+                DrawTriangle(angle,size.iWidth,size.iHeight);
                 eglSwapBuffers(display,surface);
             }
         }

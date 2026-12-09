@@ -1,0 +1,4 @@
+#ifndef SHADOWKEY_STEP182_WINDOW_SERVER_H_
+#define SHADOWKEY_STEP182_WINDOW_SERVER_H_
+int GuiWindowServerMain();
+#endif

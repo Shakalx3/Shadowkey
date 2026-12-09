@@ -77,7 +77,7 @@ TInt RunWindow(RWsSession& session, CWsScreenDevice& screen, CWindowGc& gc)
     RWindowGroup group(session);
     TInt err=group.Construct(1,ETrue);
     if(err!=KErrNone) return err;
-    RWindow window(group);
+    RWindow window(session);
     err=window.Construct(group,2);
     if(err!=KErrNone) { group.Close(); return err; }
 
@@ -152,7 +152,7 @@ TInt RunWindow(RWsSession& session, CWsScreenDevice& screen, CWindowGc& gc)
         DrawDiagnostic(gc,window,size,_L("STEP168 GLES1 OK"),
                        _L("Triangle rendered; arrows rotate"),ETrue);
         // Restore the GLES frame after the diagnostic GDI redraw.
-        DrawTriangle(0);
+        DrawTriangle(0,size.iWidth,size.iHeight);
         eglSwapBuffers(display,surface);
     }
     session.Flush();

@@ -1,0 +1,3 @@
+libgles_cm.dll { global:
+  eglGetDisplay;
+local: *; };

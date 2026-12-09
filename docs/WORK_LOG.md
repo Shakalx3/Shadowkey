@@ -384,3 +384,11 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - SHA-256: `0ff721300140f9562164ddf73cee866b2c5f860a86ab263774581fadc3034946`.
 - Downloaded and inspected the final workflow artifact: the SIS digest matches the published release metadata; the E32 executable is 41,396 bytes with UID3 `0xE000BEFC`; the PKG contains the same single-backslash installation destinations as the known-working Step174/Step175 packages.
 - Physical N95 test of Step176: pending. Install and launch the app; after the GDI interface appears, press the center key once. Report whether the center square turns green, red, or the application hangs/closes. Do not press repeatedly.
+
+
+## Step176 device result — confirmed on Nokia N95 RM-320
+
+- User installed and launched Step176 successfully and reported **green** after pressing the center key.
+- This confirms on the user's actual RM-320 / firmware 35.0.001 that the `eglGetDisplay(EGL_DEFAULT_DISPLAY)` + `eglInitialize(display, &major, &minor)` sequence succeeds through the `libgles_cm.dll` import proxy.
+- The combined DLL import and the tested ordinals `eglGetDisplay @ 14` and `eglInitialize @ 17` are therefore confirmed for this device/firmware.
+- Next controlled test: keep the known-working GDI interface as fallback, then add EGL config selection and window-surface/context creation as separate observable stages. Do not start full animated GLES rendering until surface/context creation is verified.

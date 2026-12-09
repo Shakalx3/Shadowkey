@@ -130,7 +130,7 @@ jobs:
         shell: pwsh
         run: |
           $out = Join-Path (Get-Location) "stage"
-          $rss = Join-Path (Get-Location) "source_bundle/host/step176/ShadowkeyStep176EGLGetDisplay_reg.rss"
+          $rss = Join-Path (Get-Location) "source_bundle/host/step176/ShadowkeyStep176EGLInitialize_reg.rss"
           $include = Join-Path (Get-Location) "sdk/Epoc32/include"
           $env:PATH = "$env:EPOCRC_DIR;$env:PATH"
           Push-Location $out

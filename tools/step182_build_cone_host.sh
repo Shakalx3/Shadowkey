@@ -96,8 +96,7 @@ GCC_LIB="$("$CXX" -print-file-name=libgcc.a)"
 test -f "$SUPC_LIB" && test -f "$GCC_LIB"
 "$LD" --target1-abs --no-undefined \
   -Ttext 0x8000 -Tdata 0x400000 \
-  --default-symver --soname="ShadowkeyStep182ConeEGL{000a0000}.exe" \
-  -e E32Main -shared -o "$OUT/ShadowkeyStep182ConeEGL.elf" \
+  --default-symver -e E32Main -o "$OUT/ShadowkeyStep182ConeEGL.elf" \
   "$OUT/step182_app.o" "$OUT/step182_window_server.o" \
   "$LIB/estlib.dso" "$LIB/euser.dso" "$LIB/apparc.dso" \
   "$LIB/eikcore.dso" "$LIB/cone.dso" "$LIB/ws32.dso" "$LIB/gdi.dso" \

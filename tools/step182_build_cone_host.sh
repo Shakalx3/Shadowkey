@@ -54,9 +54,9 @@ test -s "$PROXY_SOURCE/exports.S"
 # Give the old E32 import libraries their exact module SONAME where absent.
 for name in euser eikcore cone; do
   dso="$LIB/$name.dso"
-  existing=$("$READELF" -d "$dso" | sed -n 's/.*Library soname: \[\(.*\)\].*/\1/p' | head -n1)
+  existing=$("$READELF" -d "$dso" 2>/dev/null | sed -n 's/.*Library soname: \[\(.*\)\].*/\1/p' | head -n1 || true)
   if [ -z "$existing" ]; then
-    version_name=$("$READELF" --wide -Ws "$dso" | sed -n 's/.*@@\([^ ]*\)$/\1/p' | head -n1)
+    version_name=$("$READELF" --wide -Ws "$dso" 2>/dev/null | sed -n 's/.*@@\([^ ]*\)$/\1/p' | head -n1 || true)
     test -n "$version_name"
     patchelf --set-soname "${version_name%.dll}.dso" "$dso"
   fi
@@ -117,7 +117,7 @@ test -x "$ELF2E32"
 for name in euser apparc eikcore cone ws32 gdi; do
   dso="$LIB/$name.dso"
   [ -f "$dso" ] || continue
-  version_name=$("$READELF" --wide -Ws "$dso" | sed -n 's/.*@@\([^ ]*\)$/\1/p' | head -n1)
+  version_name=$("$READELF" --wide -Ws "$dso" | sed -n 's/.*@@\([^ ]*\)$/\1/p' | head -n1 || true)
   [ -n "$version_name" ] || continue
   for alias in "${version_name%.dll}.dso" "${version_name%%\[*}.dso" "$version_name"; do
     [ -e "$LIB/$alias" ] || ln -s "$(basename "$dso")" "$LIB/$alias"

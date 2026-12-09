@@ -361,3 +361,26 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - SHA-256: 3a476ffbb63b84cad0e28e4040df1a5656a606308e5c96981487d08ff160ae9c.
 - Downloaded the final workflow artifact and inspected the actual PKG text: both destination paths now contain exactly one backslash at every path separator, matching Step174. Final SIS is present and matches the published asset size and SHA-256.
 - Physical installation on the user's N95 remains pending; successful CI packaging and PKG inspection do not substitute for device installation testing.
+
+
+## 2026-12-09 — Step176 deferred eglInitialize test published
+
+- User confirmed the corrected Step175 test displays a green center square after pressing the center key. This establishes that `eglGetDisplay(EGL_DEFAULT_DISPLAY)` returned a non-`EGL_NO_DISPLAY` handle on the user's Nokia N95 RM-320.
+- Step176 is based on the working Step175 GDI window/event loop. On the first center-key press it calls `eglGetDisplay(EGL_DEFAULT_DISPLAY)`, then calls `eglInitialize(display, &major, &minor)` only if a display handle was returned.
+- Result display: green center square means `eglInitialize` returned `EGL_TRUE`; red means display acquisition or initialization failed. The test does not yet select an EGL config, create a window surface/context, or issue GLES drawing calls.
+- Import proxy includes `eglGetDisplay @ 14` and `eglInitialize @ 17` from the combined `libgles_cm.dll`. The latter ordinal is still inferred from the reconstructed Nokia 5320 export table and must be treated as a device-test hypothesis until this test runs on the user's RM-320.
+- Source: `source_bundle/host/step176/`; workflow: `.github/workflows/step176-egl-initialize.yml`.
+- Build corrections:
+  - Initial run `48254207735` failed because the workflow passed `STEP176_PROXY` while CMake still checked `STEP175_PROXY`.
+  - Run `48254434566` built the E32 successfully but SIS packaging stopped because the workflow referenced the old registration-resource filename. A subsequent run also encountered a transient GitHub release API rate limit.
+  - Corrected the proxy variable and registration-resource path, then retried with run `48254885931`.
+- Final GitHub Actions run `48254885931` completed successfully; both ARMv5 E32 build and Windows SIS packaging/publication jobs succeeded:
+  https://github.com/Shakalx3/Shadowkey/actions/runs/48254885931
+- Verified release:
+  https://github.com/Shakalx3/Shadowkey/releases/tag/shadowkey-step176-sis-48254885931
+- Verified SIS: `ShadowkeyStep176EGLGetDisplay-48254885931.sis`, 27,120 bytes.
+- Direct download:
+  https://github.com/Shakalx3/Shadowkey/releases/download/shadowkey-step176-sis-48254885931/ShadowkeyStep176EGLGetDisplay-48254885931.sis
+- SHA-256: `0ff721300140f9562164ddf73cee866b2c5f860a86ab263774581fadc3034946`.
+- Downloaded and inspected the final workflow artifact: the SIS digest matches the published release metadata; the E32 executable is 41,396 bytes with UID3 `0xE000BEFC`; the PKG contains the same single-backslash installation destinations as the known-working Step174/Step175 packages.
+- Physical N95 test of Step176: pending. Install and launch the app; after the GDI interface appears, press the center key once. Report whether the center square turns green, red, or the application hangs/closes. Do not press repeatedly.

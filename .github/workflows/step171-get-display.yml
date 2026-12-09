@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - ".github/workflows/step171-import-control.yml"
+      - ".github/workflows/step171-get-display.yml"
       - "source_bundle/host/step171/**"
   workflow_dispatch:
 
@@ -53,15 +53,15 @@ jobs:
             -DSYMBIAN_TARGET_ARCH=armv5t \
             -DSYMBIAN_RUNTIME_LEGACY_EKA2=ON \
             -DCMAKE_BUILD_TYPE=Release
-          cmake --build build/step171 --target ShadowkeyStep171ImportControl_e32 --parallel 2
-          exe=$(find build/step171 -type f -name ShadowkeyStep171ImportControl.exe -print -quit)
+          cmake --build build/step171 --target ShadowkeyStep171GetDisplay_e32 --parallel 2
+          exe=$(find build/step171 -type f -name ShadowkeyStep171GetDisplay.exe -print -quit)
           test -s "$exe"
           mkdir -p stage
-          cp "$exe" stage/ShadowkeyStep171ImportControl.exe
+          cp "$exe" stage/ShadowkeyStep171GetDisplay.exe
           python3 - <<'PY'
           import struct
           from pathlib import Path
-          p=Path("stage/ShadowkeyStep171ImportControl.exe")
+          p=Path("stage/ShadowkeyStep171GetDisplay.exe")
           b=p.read_bytes()
           assert b[0x10:0x14] == b"EPOC", "not an E32 image"
           uid1,uid2,uid3=struct.unpack_from("<III",b)
@@ -78,7 +78,7 @@ jobs:
         run: |
           set -euo pipefail
           tag="shadowkey-step171-e32-$GITHUB_RUN_ID"
-          gh release create "$tag" stage/ShadowkeyStep171ImportControl.exe \
+          gh release create "$tag" stage/ShadowkeyStep171GetDisplay.exe \
             --repo "$GITHUB_REPOSITORY" \
             --title "Shadowkey Step171 EGL eglGetDisplay test E32" \
             --notes "Step169 GDI app plus a single eglGetDisplay call; displays OK or NO DISPLAY."
@@ -98,7 +98,7 @@ jobs:
           E32_TAG: ${{ needs.build-e32.outputs.e32_tag }}
         run: |
           New-Item -ItemType Directory -Force stage,sdk | Out-Null
-          gh release download $env:E32_TAG --repo $env:GITHUB_REPOSITORY --pattern ShadowkeyStep171ImportControl.exe --dir stage
+          gh release download $env:E32_TAG --repo $env:GITHUB_REPOSITORY --pattern ShadowkeyStep171GetDisplay.exe --dir stage
           gh release download s60-sdk-3.1-fp1-20261108 --repo $env:GITHUB_REPOSITORY --pattern s60-sdk-devkit-core.tar.gz --dir sdk
           tar -xzf sdk/s60-sdk-devkit-core.tar.gz -C sdk
           $sdkRoot = Join-Path (Get-Location) "sdk"
@@ -115,15 +115,15 @@ jobs:
         shell: pwsh
         run: |
           $out = Join-Path (Get-Location) "stage"
-          $rss = Join-Path (Get-Location) "source_bundle/host/step171/ShadowkeyStep171ImportControl_reg.rss"
+          $rss = Join-Path (Get-Location) "source_bundle/host/step171/ShadowkeyStep171GetDisplay_reg.rss"
           $include = Join-Path (Get-Location) "sdk/Epoc32/include"
           $env:PATH = "$env:EPOCRC_DIR;$env:PATH"
           Push-Location $out
           try {
-            & $env:EPOCRC -v -u "-I$include" "-t$out" $rss "-oShadowkeyStep171ImportControl_reg.rsc" "-hShadowkeyStep171ImportControl_reg.rsg" 2>&1 | Tee-Object -FilePath epocrc.log
+            & $env:EPOCRC -v -u "-I$include" "-t$out" $rss "-oShadowkeyStep171GetDisplay_reg.rsc" "-hShadowkeyStep171GetDisplay_reg.rsg" 2>&1 | Tee-Object -FilePath epocrc.log
             if ($LASTEXITCODE -ne 0) { throw "epocrc failed with exit code $LASTEXITCODE" }
           } finally { Pop-Location }
-          if (!(Test-Path stage/ShadowkeyStep171ImportControl_reg.rsc)) { throw "Registration RSC missing" }
+          if (!(Test-Path stage/ShadowkeyStep171GetDisplay_reg.rsc)) { throw "Registration RSC missing" }
 
       - name: Create S60 3rd Edition FP1 SIS
         shell: pwsh
@@ -133,14 +133,14 @@ jobs:
             '[0x102032BE], 0, 0, 0, {"S60 3rd Edition FP1"}'
             '%{"OpenAI"}'
             ':"OpenAI"'
-            '"stage/ShadowkeyStep171ImportControl.exe" - "!:\sys\bin\ShadowkeyStep171ImportControl.exe"'
-            '"stage/ShadowkeyStep171ImportControl_reg.rsc" - "!:\private\10003a3f\import\apps\ShadowkeyStep171ImportControl_reg.rsc"'
-          ) | Set-Content stage/ShadowkeyStep171ImportControl.pkg -Encoding ascii
-          & $env:MAKESIS -v stage/ShadowkeyStep171ImportControl.pkg stage/ShadowkeyStep171ImportControl.sis
+            '"stage/ShadowkeyStep171GetDisplay.exe" - "!:\sys\bin\ShadowkeyStep171GetDisplay.exe"'
+            '"stage/ShadowkeyStep171GetDisplay_reg.rsc" - "!:\private\10003a3f\import\apps\ShadowkeyStep171GetDisplay_reg.rsc"'
+          ) | Set-Content stage/ShadowkeyStep171GetDisplay.pkg -Encoding ascii
+          & $env:MAKESIS -v stage/ShadowkeyStep171GetDisplay.pkg stage/ShadowkeyStep171GetDisplay.sis
           if ($LASTEXITCODE -ne 0) { throw "makesis failed" }
-          if (!(Test-Path stage/ShadowkeyStep171ImportControl.sis)) { throw "SIS was not generated" }
-          $versionedSis = "stage/ShadowkeyStep171ImportControl-$env:GITHUB_RUN_ID.sis"
-          Copy-Item stage/ShadowkeyStep171ImportControl.sis $versionedSis
+          if (!(Test-Path stage/ShadowkeyStep171GetDisplay.sis)) { throw "SIS was not generated" }
+          $versionedSis = "stage/ShadowkeyStep171GetDisplay-$env:GITHUB_RUN_ID.sis"
+          Copy-Item stage/ShadowkeyStep171GetDisplay.sis $versionedSis
           $hash = (Get-FileHash $versionedSis -Algorithm SHA256).Hash
           "SIS SHA256: $hash"
           "SIS bytes: $((Get-Item $versionedSis).Length)"
@@ -152,7 +152,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = "shadowkey-step171-sis-$env:GITHUB_RUN_ID"
-          $versionedSis = "stage/ShadowkeyStep171ImportControl-$env:GITHUB_RUN_ID.sis"
+          $versionedSis = "stage/ShadowkeyStep171GetDisplay-$env:GITHUB_RUN_ID.sis"
           $hash = (Get-FileHash $versionedSis -Algorithm SHA256).Hash
           gh release create $tag $versionedSis --repo $env:GITHUB_REPOSITORY --title "Shadowkey Step171 EGL eglGetDisplay test SIS" --notes "Install on Nokia N95 / S60 3rd Edition FP1. Step171 Calls eglGetDisplay(EGL_DEFAULT_DISPLAY) once and reports whether a display handle was returned using the proven Step169 GDI UI. No EGL initialization, surface or context is created. Arrow keys activate the five UI segments; Escape exits. SHA256: $hash"
           if ($LASTEXITCODE -ne 0) { throw "GitHub release publication failed" }
@@ -161,11 +161,11 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: shadowkey-step171-gdi-control
+          name: shadowkey-step171-get-display
           path: |
-            stage/ShadowkeyStep171ImportControl-*.sis
-            stage/ShadowkeyStep171ImportControl.exe
-            stage/ShadowkeyStep171ImportControl.pkg
+            stage/ShadowkeyStep171GetDisplay-*.sis
+            stage/ShadowkeyStep171GetDisplay.exe
+            stage/ShadowkeyStep171GetDisplay.pkg
             stage/epocrc.log
           if-no-files-found: warn
           retention-days: 90

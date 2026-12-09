@@ -136,6 +136,7 @@ jobs:
       - name: Generate S60 launcher icon and MIF
         shell: pwsh
         run: |
+          $env:PATH = "$env:EPOCRC_DIR;$env:PATH"
           python -m pip install --disable-pip-version-check pillow
           @'
           from PIL import Image, ImageDraw
@@ -152,7 +153,7 @@ jobs:
           mask.save("stage/img0_mask.bmp")
           '@ | Set-Content stage/make_icon.py -Encoding utf8
           python stage/make_icon.py
-          & $env:MIFCONV "stage/ShadowkeyStep180EGLIncremental.mif" "/B$($env:BMCONV)" "/c24,1" "stage/img0.bmp"
+          & $env:MIFCONV "stage/ShadowkeyStep180EGLIncremental.mif" "/c24,1" "stage/img0.bmp"
           if ($LASTEXITCODE -ne 0) { throw "mifconv failed" }
           if (!(Test-Path stage/ShadowkeyStep180EGLIncremental.mif)) { throw "Launcher MIF missing" }
       - name: Compile localized caption and registration resources

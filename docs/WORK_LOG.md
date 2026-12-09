@@ -448,3 +448,14 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - Source commits: CMake UID correction 26480c196e49483e84cd998f7585d89d8c76181c; result indicator correction 1c67372fdb69a070a423fa9b84031e5d9d84e9c8; workflow/release-note correction a52eb90e9e82679641160c6a43cc66cf1ecd9b80.
 - The workflow is configured to run on pushes affecting the Step179 source or workflow. New CI result and SIS publication are pending verification. No test installer is available yet.
 - Next: inspect the automatically triggered Actions run; if successful, verify the E32 UID/import table, SIS package paths, release asset size and SHA-256 before sending the installer link.
+## 2026-12-09 — Step179 SIS built and published
+
+- GitHub Actions run 48284256662 completed successfully; both `build-e32` and `package-sis` jobs concluded `success`.
+- ARMv5 E32 compile/link and E32 validation passed, including UID3 0xE000BEFF and the `libgles_cm.dll` combined import check.
+- S60 3rd Edition FP1 registration resource compilation and `makesis` packaging passed.
+- Published release: https://github.com/Shakalx3/Shadowkey/releases/tag/shadowkey-step179-sis-48284256662
+- SIS asset: `ShadowkeyStep179EGLSurfaceContext-48284256662.sis`, 27,436 bytes.
+- SIS SHA-256 from the packaging job: `FECD78ABBD3468A3259AA12B137EE8E9E4E9E05FBA18D722B28E47888AC144DC`.
+- Workflow artifact `shadowkey-step179-egl-initialize` (artifact ID 16271834311) was uploaded; artifact ZIP digest `1f4efb6b0fa457ed0c7d8a94a4fbf227b6572b58f90692f3aa5ac066176a35ad`.
+- Device testing has not yet been performed. The installer tests EGL display/init, config selection, window surface, context creation and make-current. It does not yet draw a GLES scene.
+- Next: install on Nokia N95 and report the center-square color after pressing the center key: red=display/init failure; orange=no config; yellow=window-surface failure; blue=context failure; purple=eglMakeCurrent failure; green=eglMakeCurrent success.

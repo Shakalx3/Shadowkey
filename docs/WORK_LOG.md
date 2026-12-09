@@ -499,3 +499,15 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - Both checksums passed before publication. The release also includes the upstream Apache-2.0 license and attribution README.
 - Updated Step180 to download the pinned assets from Shadowkey's own release via direct HTTPS URLs and verify SHA-256, eliminating its dependency on the upstream `hpnkv/symbian-platform` release API.
 - Mirror workflow run `48292161562` completed successfully. Step180 rebuild `48292217676` is now running against the mirrored dependencies; compilation and SIS packaging are still pending.
+
+
+## 2026-12-09 — Step180 built and published
+
+- Step180 run `48292217676` completed successfully; both `build-e32` and `package-sis` jobs passed.
+- The build downloaded the mirrored Symbian SDK and build-helper from the Shadowkey release, verified both SHA-256 checksums, validated sources, configured CMake and compiled the ARMv5 E32 application.
+- S60 FP1 registration resource compilation and SIS packaging both passed.
+- Published installer: https://github.com/Shakalx3/Shadowkey/releases/download/shadowkey-step180-sis-48292217676/ShadowkeyStep180EGLIncremental-48292217676.sis
+- SIS size: 27,440 bytes.
+- Published asset SHA-256: `6aaea93487b5fc826dd9a037f98af9c829ca9d65da9521485d1cf81788d02ebc`.
+- Release metadata confirms the exact asset is uploaded; workflow jobs and all packaging/publication steps are complete.
+- Device test is now required. Install on Nokia N95 / S60 3rd Edition FP1. Press the center key once per stage: first display/init/config, second window surface, third context, fourth make-current. Report the last indicator color or the press that causes a crash. This build does not yet attempt GLES drawing.

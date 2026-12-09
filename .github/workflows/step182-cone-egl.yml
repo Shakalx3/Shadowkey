@@ -45,6 +45,9 @@ jobs:
           from pathlib import Path
           import os, re, sys
           root = Path(sys.argv[1])
+          ecom_candidates = [p for p in root.iterdir() if p.is_dir() and p.name.casefold() == "ecom"]
+          if ecom_candidates and not (root / "Ecom").exists():
+              (root / "Ecom").symlink_to(ecom_candidates[0], target_is_directory=True)
           include_re = re.compile(r'^\s*#\s*include\s*[<"]([^>"]+)[>"]', re.M)
           def resolve_casefold(base, include):
               current = base

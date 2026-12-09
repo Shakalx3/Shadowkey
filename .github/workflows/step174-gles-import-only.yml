@@ -1,0 +1,227 @@
+name: Shadowkey GLES import-only control test — ARMv5 SIS
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/step174-gles-import-only.yml"
+      - "source_bundle/host/step174/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-e32:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    outputs:
+      e32_tag: ${{ steps.publish.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download modern EKA2 toolchain
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p downloads modern
+          gh release download v0.3.0 --repo hpnkv/symbian-platform \
+            --pattern symbian-sdk-0.3.0-linux-x86_64.tar.gz --dir downloads
+          tar -xzf downloads/symbian-sdk-0.3.0-linux-x86_64.tar.gz -C modern
+          toolchain_file=$(find modern -path '*/cmake/symbian-arm.cmake' -print -quit)
+          test -n "$toolchain_file"
+          echo "TOOLCHAIN_FILE=$(realpath "$toolchain_file")" >> "$GITHUB_ENV"
+          echo "MODERN_ROOT=$(dirname "$(dirname "$(realpath "$toolchain_file")")")" >> "$GITHUB_ENV"
+
+      - name: Generate the S60 FP1 combined GLES/EGL import proxy
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/step174/proxy
+          cat > build/step174/proxy/CMakeLists.txt <<'EOF'
+          cmake_minimum_required(VERSION 3.28)
+          project(libgles_cm_proxy LANGUAGES ASM)
+          add_library(gles_cm_proxy_words OBJECT exports.S)
+          set(proxy_file "${CMAKE_BINARY_DIR}/libgles_cm.dso")
+          add_custom_command(OUTPUT "${proxy_file}"
+            COMMAND "${CMAKE_LINKER}" -m armelf -shared --hash-style=sysv --build-id=none
+              --soname=libgles_cm.dso
+              --version-script="${CMAKE_CURRENT_SOURCE_DIR}/exports.map"
+              -T "${CMAKE_CURRENT_SOURCE_DIR}/proxy.ld"
+              $<TARGET_OBJECTS:gles_cm_proxy_words> -o "${proxy_file}"
+            DEPENDS gles_cm_proxy_words exports.map proxy.ld
+            COMMAND_EXPAND_LISTS VERBATIM)
+          add_custom_target(generate_proxy ALL DEPENDS "${proxy_file}")
+          EOF
+          cat > build/step174/proxy/exports.S <<'EOF'
+          .syntax unified
+          .arm
+          .section ER_RO,"ax",%progbits
+          .balign 4
+          .global eglGetDisplay
+          .type eglGetDisplay, %function
+          eglGetDisplay:
+          .word 14
+          .size eglGetDisplay, 4
+          EOF
+          cat > build/step174/proxy/exports.map <<'EOF'
+          libgles_cm.dll { global: eglGetDisplay; local: *; };
+          EOF
+          cat > build/step174/proxy/proxy.ld <<'EOF'
+          PHDRS { code PT_LOAD FLAGS(5); dynamic PT_DYNAMIC FLAGS(4); }
+          SECTIONS {
+           . = SIZEOF_HEADERS;
+           .text : { *(ER_RO) } :code
+           .dynsym : { *(.dynsym) } :code
+           .gnu.version : { *(.gnu.version) } :code
+           .gnu.version_d : { *(.gnu.version_d) } :code
+           .hash : { *(.hash) } :code
+           .dynstr : { *(.dynstr) } :code
+           .dynamic : { *(.dynamic) } :code :dynamic
+           /DISCARD/ : { *(.comment) *(.ARM.attributes) }
+          }
+          EOF
+          cmake -S build/step174/proxy -B build/step174/proxy-build -G Ninja \\
+            -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN_FILE" \\
+            -DSYMBIAN_SDK_PREFIX="$MODERN_ROOT" \\
+            -DSYMBIAN_TARGET_ARCH=armv5t -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/step174/proxy-build --target generate_proxy
+          mkdir -p build/step174/proxy
+          cp build/step174/proxy-build/libgles_cm.dso build/step174/proxy/libgles_cm.dso
+          echo "Generated combined import proxy: $(stat -c%s build/step174/proxy/libgles_cm.dso) bytes"
+      - name: Export Step169 GDI control source
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s source_bundle/host/step174/window_server.cc
+          test -s source_bundle/host/step174/model.h
+      - name: Configure and compile ARMv5 E32 application
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y ninja-build
+          cmake -S source_bundle/host/step174 -B build/step174 -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN_FILE" \
+            -DSYMBIAN_SDK_PREFIX="$MODERN_ROOT" \
+            -DSYMBIAN_TARGET_ARCH=armv5t \
+            -DSYMBIAN_RUNTIME_LEGACY_EKA2=ON \
+            -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/step174 --target ShadowkeyStep174GLESImportOnly_e32 --parallel 2
+          exe=$(find build/step174 -type f -name ShadowkeyStep174GLESImportOnly.exe -print -quit)
+          test -s "$exe"
+          mkdir -p stage
+          cp "$exe" stage/ShadowkeyStep174GLESImportOnly.exe
+          python3 - <<'PY'
+          import struct
+          from pathlib import Path
+          p=Path("stage/ShadowkeyStep174GLESImportOnly.exe")
+          b=p.read_bytes()
+          assert b[0x10:0x14] == b"EPOC", "not an E32 image"
+          uid1,uid2,uid3=struct.unpack_from("<III",b)
+          assert uid1 == 0x1000007A, hex(uid1)
+          assert uid3 == 0xE000BEFA, hex(uid3)
+          print("E32 validation PASS:", len(b), "bytes", hex(uid3))
+          PY
+
+      - name: Publish intermediate E32 image
+        id: publish
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="shadowkey-step174-e32-$GITHUB_RUN_ID"
+          gh release create "$tag" stage/ShadowkeyStep174GLESImportOnly.exe \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Shadowkey Step174 GLES import-only control test E32" \
+            --notes "Step169 GDI UI with a forced libegl.dll import relocation. The eglGetDisplay function is referenced but never called; no EGL initialization or GLES calls."
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+  package-sis:
+    runs-on: windows-latest
+    needs: build-e32
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download E32 image and S60 FP1 SIS tools
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          E32_TAG: ${{ needs.build-e32.outputs.e32_tag }}
+        run: |
+          New-Item -ItemType Directory -Force stage,sdk | Out-Null
+          gh release download $env:E32_TAG --repo $env:GITHUB_REPOSITORY --pattern ShadowkeyStep174GLESImportOnly.exe --dir stage
+          gh release download s60-sdk-3.1-fp1-20261108 --repo $env:GITHUB_REPOSITORY --pattern s60-sdk-devkit-core.tar.gz --dir sdk
+          tar -xzf sdk/s60-sdk-devkit-core.tar.gz -C sdk
+          $sdkRoot = Join-Path (Get-Location) "sdk"
+          $makesis = Get-ChildItem $sdkRoot -Recurse -File -Filter makesis.exe | Select-Object -First 1
+          $epocrc = Get-ChildItem $sdkRoot -Recurse -File -Filter epocrc.bat | Select-Object -First 1
+          $epocrcScript = Get-ChildItem $sdkRoot -Recurse -File -Filter epocrc.pl | Select-Object -First 1
+          if (!$makesis -or !$epocrc -or !$epocrcScript) { throw "Required S60 SDK tools missing" }
+          "MAKESIS=$($makesis.FullName)" >> $env:GITHUB_ENV
+          "EPOCRC=$($epocrc.FullName)" >> $env:GITHUB_ENV
+          "EPOCRC_DIR=$($epocrcScript.DirectoryName)" >> $env:GITHUB_ENV
+          "EPOCROOT=$($sdkRoot.TrimEnd('\') + '\')" >> $env:GITHUB_ENV
+
+      - name: Compile application registration resource
+        shell: pwsh
+        run: |
+          $out = Join-Path (Get-Location) "stage"
+          $rss = Join-Path (Get-Location) "source_bundle/host/step174/ShadowkeyStep174GLESImportOnly_reg.rss"
+          $include = Join-Path (Get-Location) "sdk/Epoc32/include"
+          $env:PATH = "$env:EPOCRC_DIR;$env:PATH"
+          Push-Location $out
+          try {
+            & $env:EPOCRC -v -u "-I$include" "-t$out" $rss "-oShadowkeyStep174GLESImportOnly_reg.rsc" "-hShadowkeyStep174GLESImportOnly_reg.rsg" 2>&1 | Tee-Object -FilePath epocrc.log
+            if ($LASTEXITCODE -ne 0) { throw "epocrc failed with exit code $LASTEXITCODE" }
+          } finally { Pop-Location }
+          if (!(Test-Path stage/ShadowkeyStep174GLESImportOnly_reg.rsc)) { throw "Registration RSC missing" }
+
+      - name: Create S60 3rd Edition FP1 SIS
+        shell: pwsh
+        run: |
+          @(
+            '#{"Shadowkey Step174 GLES Import Only"},(0xE000BEFA),1,0,0,TYPE=SA'
+            '[0x102032BE], 0, 0, 0, {"S60 3rd Edition FP1"}'
+            '%{"OpenAI"}'
+            ':"OpenAI"'
+            '"stage/ShadowkeyStep174GLESImportOnly.exe" - "!:\sys\bin\ShadowkeyStep174GLESImportOnly.exe"'
+            '"stage/ShadowkeyStep174GLESImportOnly_reg.rsc" - "!:\private\10003a3f\import\apps\ShadowkeyStep174GLESImportOnly_reg.rsc"'
+          ) | Set-Content stage/ShadowkeyStep174GLESImportOnly.pkg -Encoding ascii
+          & $env:MAKESIS -v stage/ShadowkeyStep174GLESImportOnly.pkg stage/ShadowkeyStep174GLESImportOnly.sis
+          if ($LASTEXITCODE -ne 0) { throw "makesis failed" }
+          if (!(Test-Path stage/ShadowkeyStep174GLESImportOnly.sis)) { throw "SIS was not generated" }
+          $versionedSis = "stage/ShadowkeyStep174GLESImportOnly-$env:GITHUB_RUN_ID.sis"
+          Copy-Item stage/ShadowkeyStep174GLESImportOnly.sis $versionedSis
+          $hash = (Get-FileHash $versionedSis -Algorithm SHA256).Hash
+          "SIS SHA256: $hash"
+          "SIS bytes: $((Get-Item $versionedSis).Length)"
+
+      - name: Publish test SIS
+        if: success()
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "shadowkey-step174-sis-$env:GITHUB_RUN_ID"
+          $versionedSis = "stage/ShadowkeyStep174GLESImportOnly-$env:GITHUB_RUN_ID.sis"
+          $hash = (Get-FileHash $versionedSis -Algorithm SHA256).Hash
+          gh release create $tag $versionedSis --repo $env:GITHUB_REPOSITORY --title "Shadowkey Step174 GLES import-only control test SIS" --notes "Install on Nokia N95 / S60 3rd Edition FP1. Step173 EGL import-only control build. The GDI interface is unchanged; eglGetDisplay is imported and referenced but never called. Arrow keys activate the five UI segments; Escape exits. SHA256: $hash"
+          if ($LASTEXITCODE -ne 0) { throw "GitHub release publication failed" }
+
+      - name: Publish SIS and build logs as workflow artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shadowkey-step174-gles-import-only
+          path: |
+            stage/ShadowkeyStep174GLESImportOnly-*.sis
+            stage/ShadowkeyStep174GLESImportOnly.exe
+            stage/ShadowkeyStep174GLESImportOnly.pkg
+            stage/epocrc.log
+          if-no-files-found: warn
+          retention-days: 90

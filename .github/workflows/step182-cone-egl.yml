@@ -103,7 +103,7 @@ jobs:
           curl --fail --location --retry 8 --retry-all-errors "$base/$wheel" --output "downloads/$wheel"
           echo "cba1b4a4da594569906ed7fd81c0577d3af284657a646daff83dd0d73e7d014e  downloads/$wheel" | sha256sum --check
           python3 -m pip install "downloads/$wheel"
-          printf 'EXPORTS\\neglChooseConfig @ 1 NONAME\\neglCreateContext @ 3 NONAME\\neglCreateWindowSurface @ 6 NONAME\\neglGetDisplay @ 14 NONAME\\neglInitialize @ 17 NONAME\\neglMakeCurrent @ 18 NONAME\\n' > stage/libgles_cm.def
+          printf 'EXPORTS\neglChooseConfig @ 1 NONAME\neglCreateContext @ 3 NONAME\neglCreateWindowSurface @ 6 NONAME\neglGetDisplay @ 14 NONAME\neglInitialize @ 17 NONAME\neglMakeCurrent @ 18 NONAME\n' > stage/libgles_cm.def
           export PATH="$PWD/modern/bin:$PATH"
           python3 - <<'PY'
           from pathlib import Path

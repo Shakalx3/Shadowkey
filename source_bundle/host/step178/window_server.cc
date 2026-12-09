@@ -53,3 +53,5 @@ TInt RunWindow(RWsSession&s,CWsScreenDevice&screen,CWindowGc&gc){
 }
 }
 int GuiWindowServerMain(){CTrapCleanup*cleanup=CTrapCleanup::New();if(!cleanup)return KErrNoMemory;RWsSession s;TInt result=s.Connect();if(result==KErrNone){CWsScreenDevice screen(s);result=screen.Construct();if(result==KErrNone){CWindowGc gc(&screen);result=gc.Construct();if(result==KErrNone)result=RunWindow(s,screen,gc);}s.Close();}delete cleanup;return result;}
+
+// Step178 intentionally stops after eglChooseConfig; no native window or context API is called.

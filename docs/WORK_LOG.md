@@ -392,3 +392,17 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - This confirms on the user's actual RM-320 / firmware 35.0.001 that the `eglGetDisplay(EGL_DEFAULT_DISPLAY)` + `eglInitialize(display, &major, &minor)` sequence succeeds through the `libgles_cm.dll` import proxy.
 - The combined DLL import and the tested ordinals `eglGetDisplay @ 14` and `eglInitialize @ 17` are therefore confirmed for this device/firmware.
 - Next controlled test: keep the known-working GDI interface as fallback, then add EGL config selection and window-surface/context creation as separate observable stages. Do not start full animated GLES rendering until surface/context creation is verified.
+
+
+
+## 2026-12-09 — Step177 EGL config/window surface/context diagnostic
+
+- Added a new test app under `source_bundle/host/step177/`, preserving the known-working Step176 Window Server + GDI event loop and directional controls.
+- A single center-key press runs the EGL stages in order: `eglGetDisplay`, `eglInitialize`, `eglChooseConfig`, `eglCreateWindowSurface` using the existing Symbian `RWindow`, `eglCreateContext`, and `eglMakeCurrent`.
+- Center-square result: red = display/init failure; orange = no EGL config; yellow = window-surface creation failure; blue = context creation failure; green = `eglMakeCurrent` succeeded. The test deliberately does not issue GLES drawing calls.
+- New UID3: `0xE000BEFD`; combined DLL: `libgles_cm.dll`. Import ordinals 14 and 17 were physically confirmed by Step176. Candidate ordinals 1, 3, 6, and 18 remain hypotheses pending this Step177 device test.
+- The window-surface call passes the address of the live Symbian `RWindow` as `EGLNativeWindowType`; this is the critical native-window integration assumption being tested.
+- Added workflow `.github/workflows/step177-egl-surface-context.yml`. Corrected generated target, executable, registration resource and SIS filenames before allowing the workflow to run.
+- Source/workflow commits: initial Step177 files `f4ad8b368813af1cb37f8d85865befa5669db5ae` through `ca8ad5804cff227c579a2dbfa039b8145159ae07`.
+- Build, SIS publication and physical N95 result: pending.
+- Next: verify CI, package contents and exact release asset; only then provide the installer for the user's N95.

@@ -8,6 +8,7 @@ on:
     paths:
       - ".github/workflows/step182-cone-egl.yml"
       - "source_bundle/host/step182/**"
+      - "tools/step182_build_cone_host.sh"
   workflow_dispatch:
 
 permissions:

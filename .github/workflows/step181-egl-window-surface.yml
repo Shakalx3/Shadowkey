@@ -6,7 +6,7 @@ on:
   push:
     branches: [main]
     paths:
-      - ".github/workflows/step181-egl-incremental.yml"
+      - ".github/workflows/step181-egl-window-surface.yml"
       - "source_bundle/host/step181/**"
   workflow_dispatch:
 

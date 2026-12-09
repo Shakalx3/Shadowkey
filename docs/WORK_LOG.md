@@ -470,3 +470,13 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - Step180 source commits: model 5d9c15b7307e85ce165c977bd16b9fd8e1fc374a; window server dfc3d33e3ada49bf1ace981427d915dcf7093ebd; workflow correction 0816e5403452684c875b77d13915d27241a4c9ea.
 - GitHub Actions runs 48285494328 and 48285522492 were triggered by the initial file additions and workflow correction; both were still in progress at the time of this log update. No Step180 SIS is verified or available yet.
 - Physical-device diagnosis is pending. Once a verified Step180 installer is published, test the center key one stage at a time and report which press crashes (or which color remains). Do not attempt GLES drawing until the failing EGL transition is resolved.
+
+
+## 2026-12-09 — Roadmap baseline and Step180 CI retry
+
+- Added `docs/ROADMAP.md` as the project-wide engine roadmap, separating confirmed device results from prototypes and unimplemented work.
+- The roadmap records the already validated model extraction/texturing path, embedded character pose data, Symbian platform baseline, and the known EGL milestones.
+- It explicitly keeps OpenGL ES bring-up as the immediate priority: isolate EGL surface/context/make-current, then GLES clear, triangle, textured triangle and goblin rendering.
+- Inspected Step180 run `48285522492`: the `build-e32` job failed before CMake configuration/compilation because downloading the Symbian toolchain wheel returned GitHub API `HTTP 403: rate limit exceeded`. Source validation passed; no E32 or SIS was produced. This is an infrastructure/download failure, not a compiler or EGL-source result.
+- Requested a retry of the failed Step180 job using GitHub Actions' failed-job rerun endpoint. Retry outcome and any resulting SIS must be checked before device testing.
+- Step180 source remains unchanged pending a verified build. Its purpose is still to run one EGL stage per center-key press so the crash after Step179 can be localized.

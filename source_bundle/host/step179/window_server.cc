@@ -21,7 +21,8 @@ TUint EglStageColor(int stage) {
     case 2: return 0x00e08030; // no matching config
     case 3: return 0x00e0c030; // window surface failed
     case 4: return 0x003080e0; // context failed
-    case 5: return 0x0000d060; // make-current succeeded
+    case 5: return 0x00a050c0; // make-current failed
+    case 6: return 0x0000d060; // make-current succeeded
     default: return 0x008fa6c7;
   }
 }
@@ -50,7 +51,7 @@ bool HandleDirection(TInt key, Model& model) {
 }
 
 // Stage numbers are deliberately visible in the center square:
-// 1=display/init, 2=config, 3=window surface, 4=context, 5=make-current.
+// 1=display/init, 2=config, 3=window surface, 4=context, 5=make-current failed, 6=success.
 TInt RunEglTest(RWindow& window) {
   EGLDisplay display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
   EGLint major = 0, minor = 0;
@@ -73,7 +74,7 @@ TInt RunEglTest(RWindow& window) {
   if(context == EGL_NO_CONTEXT) return 4;
 
   if(eglMakeCurrent(display, surface, surface, context) != EGL_TRUE) return 5;
-  return 5;
+  return 6;
 }
 
 TInt RunWindow(RWsSession& session, CWsScreenDevice& screen, CWindowGc& gc) {

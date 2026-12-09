@@ -459,3 +459,14 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - Workflow artifact `shadowkey-step179-egl-initialize` (artifact ID 16271834311) was uploaded; artifact ZIP digest `1f4efb6b0fa457ed0c7d8a94a4fbf227b6572b58f90692f3aa5ac066176a35ad`.
 - Device testing has not yet been performed. The installer tests EGL display/init, config selection, window surface, context creation and make-current. It does not yet draw a GLES scene.
 - Next: install on Nokia N95 and report the center-square color after pressing the center key: red=display/init failure; orange=no config; yellow=window-surface failure; blue=context failure; purple=eglMakeCurrent failure; green=eglMakeCurrent success.
+
+## 2026-12-09 — Step179 physical-device crash and Step180 incremental isolation
+
+- User tested the published Step179 SIS on the Nokia N95 RM-320. The GDI interface and directional buttons remain responsive, but pressing the center/select key causes the application to crash.
+- Step178 had already confirmed that eglGetDisplay, eglInitialize, and eglChooseConfig complete successfully on this device. Step179 executes those known-good calls and then immediately proceeds through native window-surface creation, EGL context creation, and eglMakeCurrent in one synchronous action.
+- The device crash therefore narrows the fault to the later Step179 path, but does not yet identify which call is responsible. The leading hypothesis is eglCreateWindowSurface and the assumed RWindow native handle representation; incorrect candidate import ordinals for later functions also remain possible.
+- Added Step180 under source_bundle/host/step180/ to separate the calls across individual center-key presses: first repeat display/init/config, then call window-surface creation, then context creation, then make-current. The center indicator records the last successfully completed stage, so the exact failing transition can be isolated without running all calls in one press.
+- Added .github/workflows/step180-egl-incremental.yml, fresh UID3 0xE000BF00, and the matching libgles_cm.dll import proxy.
+- Step180 source commits: model 5d9c15b7307e85ce165c977bd16b9fd8e1fc374a; window server dfc3d33e3ada49bf1ace981427d915dcf7093ebd; workflow correction 0816e5403452684c875b77d13915d27241a4c9ea.
+- GitHub Actions runs 48285494328 and 48285522492 were triggered by the initial file additions and workflow correction; both were still in progress at the time of this log update. No Step180 SIS is verified or available yet.
+- Physical-device diagnosis is pending. Once a verified Step180 installer is published, test the center key one stage at a time and report which press crashes (or which color remains). Do not attempt GLES drawing until the failing EGL transition is resolved.

@@ -39,6 +39,8 @@ jobs:
           tar -xzf "downloads/$s60sdk" -C s60sdk
           S60_SDK_INCLUDE_ROOT="$(realpath s60sdk/Epoc32/include)"
           test -f "$S60_SDK_INCLUDE_ROOT/apparc.h"
+          # The original S60 FP1 SDK has a non-standard nested-enum forward declaration rejected by modern Clang.
+          sed -i '/enum CGraphicsContext::TTextAlign;/d' "$S60_SDK_INCLUDE_ROOT/biditext.h"
           python3 - "$S60_SDK_INCLUDE_ROOT" <<'PY'
           from pathlib import Path
           import os, re, sys

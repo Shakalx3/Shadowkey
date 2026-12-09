@@ -292,3 +292,16 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - SHA-256: `88ad8deaa7c174b45e537480345c3c1386c96fa6a41d1b83e2df916cb25505ac`.
 - Downloaded and inspected the workflow artifact's E32 executable: 41,292 bytes, UID3 `0xE000BEF9`; the binary contains `libegl.dll` and `eglGetDisplay`, but no `libglesv1_cm.dll` import. The package installs only the app executable and registration resource, so it does not bundle a copy of the EGL DLL.
 - Device test: **pending**. This is the first clean test of whether a real `libegl.dll` import alone prevents the known-good GDI application from launching. User should not press any button expecting EGL behavior; the conditional EGL branch is permanently false in this test build.
+
+
+### Step173 — physical N95 test failed; correct S60 graphics DLL identified
+
+- User tested the verified Step173 SIS on the Nokia N95 RM-320: application icon is present, but the app does not launch/show its GDI UI.
+- Since Step173 contains a real `libegl.dll` import but never calls EGL, the device failure is at or before loader resolution of that import (or another E32 import-table issue), not an EGL API call or GLES rendering path.
+- Inspected the modern toolchain source: its generic `Symbian::EGL` target maps to `libegl.dll`, and `Symbian::GLES1` maps to `libglesv1_cm.dll`. This is not the S60 3rd Edition FP1 OpenGL ES 1.1 contract.
+- Historical S60 documentation for the 3rd Edition FP1 SDK identifies `libgles_cm.lib` as the combined OpenGL ES 1.1 + EGL import library. A binary reconstruction of a Nokia 5320 ROM identifies the corresponding runtime module as `libgles_cm.dll`, UID3 `0x101FCABD`, and reads `eglGetDisplay` at ordinal 14. The 5320 is not the user's N95, so the ordinal is a strong candidate, not yet independently proven against RM-320 v35.
+- External references: https://www.cnblogs.com/SunWentao/archive/2008/09/19/1294231.html and https://binarybacktrace.com/symbian-bible (graphics path, lines 1639–1656).
+- Corrective test Step174 is designed to import `eglGetDisplay` ordinal 14 from `libgles_cm.dll` only, without calling it, while retaining the proven Step169 GDI UI. It uses a custom import proxy so the E32 import block names the actual combined S60 GLES DLL rather than the generic `libegl.dll` / `libglesv1_cm.dll` pair.
+- Step174 sources: `source_bundle/host/step174/`; workflow: `.github/workflows/step174-gles-import-only.yml`.
+- Source commits include `77cee7662ea419543d0fac310c6211f998ceec6b` (probe), `6c1531a1dc37734e8f2f523596649284c8a5b378` (CMake), and `0efce6e856833568a286059a7695f25388c14b73` (workflow correction).
+- Latest corrected workflow run `48240389497` was queued/in progress at the time of this note: https://github.com/Shakalx3/Shadowkey/actions/runs/48240389497. Build/release/device status pending.

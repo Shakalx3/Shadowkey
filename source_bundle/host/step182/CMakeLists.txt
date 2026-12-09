@@ -8,5 +8,13 @@ symbian_add_executable(ShadowkeyStep182ConeEGL app.cc window_server.cc)
 target_compile_features(ShadowkeyStep182ConeEGL PRIVATE cxx_std_20)
 target_compile_options(ShadowkeyStep182ConeEGL PRIVATE -fno-exceptions -fno-rtti)
 target_include_directories(ShadowkeyStep182ConeEGL SYSTEM PRIVATE "${SYMBIAN_SDK_PREFIX}/include/graphics")
-target_link_libraries(ShadowkeyStep182ConeEGL PRIVATE Symbian::WindowServer Symbian::Gdi Symbian::EikCore Symbian::AppArc "${STEP182_PROXY}")
+target_include_directories(ShadowkeyStep182ConeEGL SYSTEM PRIVATE
+    "${SYMBIAN_SDK_PREFIX}/include"
+    "${SYMBIAN_SDK_PREFIX}/include/platform")
+target_link_libraries(ShadowkeyStep182ConeEGL PRIVATE
+    Symbian::WindowServer
+    Symbian::Gdi
+    "${SYMBIAN_SDK_PREFIX}/proxies/eikcore/eikcore.dso"
+    "${SYMBIAN_SDK_PREFIX}/proxies/apparc/apparc.dso"
+    "${STEP182_PROXY}")
 symbian_publish_executable(ShadowkeyStep182ConeEGL UID3 0xE000BF01)

@@ -1,0 +1,1 @@
+#include "window_server.h"\nint main(){return GuiWindowServerMain();}\n

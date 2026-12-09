@@ -239,3 +239,31 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - The intended deferred EGL call is located in the center-key event handler, after `gStep172FirstDrawDone` becomes true. Therefore the device result does not establish that the `eglGetDisplay` call itself was executed.
 - Current conclusion: Step172 fails before the planned runtime EGL test can be observed. The successful CI build/package is not evidence of runtime launch.
 - Next investigation: compare the Step172 E32/SIS package and generated import/startup code against known-good Step169 and Step170. Pay particular attention to E32 imports, executable metadata, UID/registration resources, and any code emitted for the deferred EGL call. Do not proceed to `eglInitialize`.
+
+
+## 2026-12-09 — Corrected EGL import diagnosis and Step173 isolation test
+
+### Binary comparison of known-good and failed builds
+
+- Downloaded and inspected the actual GitHub Actions artifacts for Steps 169, 170, and 172, rather than relying on source declarations or CMake link lines.
+- Step169 E32: 41,112 bytes; no `libegl.dll` import and no `eglGetDisplay` relocation/string.
+- Step170 E32: 41,112 bytes; also no `libegl.dll` import and no `eglGetDisplay` relocation/string. The Step170 source's global function-pointer probes were removed by optimization/link-time section garbage collection. Thus Step170 did **not** test whether the device can resolve EGL imports. This corrects the earlier Step170 conclusion in this log.
+- Step172 E32: 41,680 bytes; contains the `eglGetDisplay` reference and a real `libegl.dll` import entry. Its SIS package contains the expected app EXE and registration RSC paths; no obvious filename/UID mismatch was found in the generated PKG.
+- Device result for Step172: application icon is present but the app does not become active; no GDI interface appears. Since the EGL call is deferred until a center-key event after the first draw, the failure occurs before the intended EGL call can be observed.
+- Current leading hypothesis: EKA2 loader cannot resolve the new `libegl.dll` import on this firmware, or the import ABI/ordinal is incompatible. This remains a hypothesis until the import-only control is tested on the physical phone.
+
+### Step173 — forced EGL import, no EGL call
+
+- Created a copy of the known-good Step169 GDI application with a single real relocation against `eglGetDisplay`.
+- The app reads a volatile function pointer to force the linker to retain the import, but never calls the EGL function. The GDI window/event loop remains the Step169 baseline.
+- CMake links WindowServer, GDI, and EGL only; GLES is not linked for this test.
+- Source: `source_bundle/host/step173/`; workflow: `.github/workflows/step173-egl-import-only.yml`.
+- Key commits:
+  - app import probe: `5e83fce712332aeb52ea90083096e10395f6d740` (follow-up compile-safety correction: `5cfc8d89d6dc94510d8446ed203b13757bc8fdb8`)
+  - workflow: `fa5ebc8f3f2d94b9ffcafd4162772a51f77635b0` (trigger/description correction: `1e2e63a1b48222a08c54f3da068486ab8b6bb874`)
+- Workflow run `48238997907` was observed in progress at the time of this log update:
+  https://github.com/Shakalx3/Shadowkey/actions/runs/48238997907
+- Build/release/device status: pending. Do not treat the run as successful until both jobs finish and the SIS asset is verified.
+- Interpretation plan:
+  - If Step173 fails to launch like Step172, the EGL DLL import/ABI is the primary suspect; the next task is to verify the correct N95 system DLL name and ordinal map.
+  - If Step173 launches and GDI works, the import can be resolved and the runtime call `eglGetDisplay` is the likely fault.

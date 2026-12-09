@@ -124,24 +124,53 @@ jobs:
           $makesis = Get-ChildItem $sdkRoot -Recurse -File -Filter makesis.exe | Select-Object -First 1
           $epocrc = Get-ChildItem $sdkRoot -Recurse -File -Filter epocrc.bat | Select-Object -First 1
           $epocrcScript = Get-ChildItem $sdkRoot -Recurse -File -Filter epocrc.pl | Select-Object -First 1
-          if (!$makesis -or !$epocrc -or !$epocrcScript) { throw "Required S60 SDK tools missing" }
+          $mifconv = Get-ChildItem $sdkRoot -Recurse -File -Filter mifconv.exe | Select-Object -First 1
+          if (!$makesis -or !$epocrc -or !$epocrcScript -or !$mifconv) { throw "Required S60 SDK tools missing (including mifconv.exe)" }
           "MAKESIS=$($makesis.FullName)" >> $env:GITHUB_ENV
           "EPOCRC=$($epocrc.FullName)" >> $env:GITHUB_ENV
           "EPOCRC_DIR=$($epocrcScript.DirectoryName)" >> $env:GITHUB_ENV
+          "MIFCONV=$($mifconv.FullName)" >> $env:GITHUB_ENV
           "EPOCROOT=$($sdkRoot.TrimEnd('\') + '\\')" >> $env:GITHUB_ENV
-      - name: Compile application registration resource
+      - name: Generate S60 launcher icon and MIF
+        shell: pwsh
+        run: |
+          python -m pip install --disable-pip-version-check pillow
+          @'
+          from PIL import Image, ImageDraw
+          size = 64
+          icon = Image.new("RGB", (size, size), (15, 27, 45))
+          d = ImageDraw.Draw(icon)
+          d.rounded_rectangle((3, 3, 60, 60), radius=13, fill=(16, 105, 145))
+          d.rounded_rectangle((8, 8, 55, 55), radius=10, fill=(10, 34, 55))
+          d.polygon([(43, 14), (22, 14), (13, 23), (13, 29), (22, 35), (37, 35), (42, 40), (37, 46), (16, 46), (16, 53), (40, 53), (51, 43), (51, 37), (41, 29), (25, 29), (21, 25), (25, 21), (43, 21)], fill=(110, 225, 245))
+          icon.save("stage/img0.bmp")
+          mask = Image.new("1", (size, size), 1)
+          md = ImageDraw.Draw(mask)
+          md.rounded_rectangle((3, 3, 60, 60), radius=13, fill=0)
+          mask.save("stage/img0_mask.bmp")
+          '@ | Set-Content stage/make_icon.py -Encoding utf8
+          python stage/make_icon.py
+          & $env:MIFCONV "stage/ShadowkeyStep180EGLIncremental.mif" "/c24,1" "stage/img0.bmp"
+          if ($LASTEXITCODE -ne 0) { throw "mifconv failed" }
+          if (!(Test-Path stage/ShadowkeyStep180EGLIncremental.mif)) { throw "Launcher MIF missing" }
+      - name: Compile localized caption and registration resources
         shell: pwsh
         run: |
           $out = Join-Path (Get-Location) "stage"
-          $rss = Join-Path (Get-Location) "source_bundle/host/step180/ShadowkeyStep180EGLIncremental_reg.rss"
           $include = Join-Path (Get-Location) "sdk/Epoc32/include"
+          $loc = Join-Path (Get-Location) "source_bundle/host/step180/ShadowkeyStep180EGLIncremental_loc.rss"
+          $reg = Join-Path (Get-Location) "source_bundle/host/step180/ShadowkeyStep180EGLIncremental_reg.rss"
           $env:PATH = "$env:EPOCRC_DIR;$env:PATH"
           Push-Location $out
           try {
-            & $env:EPOCRC -v -u "-I$include" "-t$out" $rss "-oShadowkeyStep180EGLIncremental_reg.rsc" "-hShadowkeyStep180EGLIncremental_reg.rsg" 2>&1 | Tee-Object -FilePath epocrc.log
-            if ($LASTEXITCODE -ne 0) { throw "epocrc failed with exit code $LASTEXITCODE" }
+            & $env:EPOCRC -v -u "-I$include" "-t$out" $loc "-oShadowkeyStep180EGLIncremental_loc.rsc" "-hShadowkeyStep180EGLIncremental_loc.rsg" 2>&1 | Tee-Object -FilePath epocrc-loc.log
+            if ($LASTEXITCODE -ne 0) { throw "Localized resource compile failed with exit code $LASTEXITCODE" }
+            & $env:EPOCRC -v -u "-I$include" "-I$out" "-t$out" $reg "-oShadowkeyStep180EGLIncremental_reg.rsc" "-hShadowkeyStep180EGLIncremental_reg.rsg" 2>&1 | Tee-Object -FilePath epocrc-reg.log
+            if ($LASTEXITCODE -ne 0) { throw "Registration resource compile failed with exit code $LASTEXITCODE" }
           } finally { Pop-Location }
-          if (!(Test-Path stage/ShadowkeyStep180EGLIncremental_reg.rsc)) { throw "Registration RSC missing" }
+          foreach ($file in @("ShadowkeyStep180EGLIncremental_loc.rsc","ShadowkeyStep180EGLIncremental_reg.rsc","ShadowkeyStep180EGLIncremental.mif")) {
+            if (!(Test-Path (Join-Path $out $file))) { throw "Required launcher resource missing: $file" }
+          }
       - name: Create S60 3rd Edition FP1 SIS
         shell: pwsh
         run: |
@@ -152,6 +181,8 @@ jobs:
             ':"OpenAI"'
             '"stage/ShadowkeyStep180EGLIncremental.exe" - "!:\sys\bin\ShadowkeyStep180EGLIncremental.exe"'
             '"stage/ShadowkeyStep180EGLIncremental_reg.rsc" - "!:\private\10003a3f\import\apps\ShadowkeyStep180EGLIncremental_reg.rsc"'
+            '"stage/ShadowkeyStep180EGLIncremental_loc.rsc" - "!:\resource\apps\ShadowkeyStep180EGLIncremental_loc.rsc"'
+            '"stage/ShadowkeyStep180EGLIncremental.mif" - "!:\resource\apps\ShadowkeyStep180EGLIncremental.mif"'
           ) | Set-Content stage/ShadowkeyStep180EGLIncremental.pkg -Encoding ascii
           & $env:MAKESIS -v stage/ShadowkeyStep180EGLIncremental.pkg stage/ShadowkeyStep180EGLIncremental.sis
           if ($LASTEXITCODE -ne 0) { throw "makesis failed" }
@@ -181,6 +212,7 @@ jobs:
             stage/ShadowkeyStep180EGLIncremental-*.sis
             stage/ShadowkeyStep180EGLIncremental.exe
             stage/ShadowkeyStep180EGLIncremental.pkg
-            stage/epocrc.log
+            stage/epocrc*.log
+            stage/ShadowkeyStep180EGLIncremental.mif
           if-no-files-found: warn
           retention-days: 90

@@ -125,11 +125,13 @@ jobs:
           $epocrc = Get-ChildItem $sdkRoot -Recurse -File -Filter epocrc.bat | Select-Object -First 1
           $epocrcScript = Get-ChildItem $sdkRoot -Recurse -File -Filter epocrc.pl | Select-Object -First 1
           $mifconv = Get-ChildItem $sdkRoot -Recurse -File -Filter mifconv.exe | Select-Object -First 1
-          if (!$makesis -or !$epocrc -or !$epocrcScript -or !$mifconv) { throw "Required S60 SDK tools missing (including mifconv.exe)" }
+          $bmconv = Get-ChildItem $sdkRoot -Recurse -File -Filter bmconv.exe | Select-Object -First 1
+          if (!$makesis -or !$epocrc -or !$epocrcScript -or !$mifconv -or !$bmconv) { throw "Required S60 SDK tools missing (including mifconv.exe and bmconv.exe)" }
           "MAKESIS=$($makesis.FullName)" >> $env:GITHUB_ENV
           "EPOCRC=$($epocrc.FullName)" >> $env:GITHUB_ENV
           "EPOCRC_DIR=$($epocrcScript.DirectoryName)" >> $env:GITHUB_ENV
           "MIFCONV=$($mifconv.FullName)" >> $env:GITHUB_ENV
+          "BMCONV=$($bmconv.FullName)" >> $env:GITHUB_ENV
           "EPOCROOT=$($sdkRoot.TrimEnd('\') + '\\')" >> $env:GITHUB_ENV
       - name: Generate S60 launcher icon and MIF
         shell: pwsh
@@ -150,7 +152,7 @@ jobs:
           mask.save("stage/img0_mask.bmp")
           '@ | Set-Content stage/make_icon.py -Encoding utf8
           python stage/make_icon.py
-          & $env:MIFCONV "stage/ShadowkeyStep180EGLIncremental.mif" "/c24,1" "stage/img0.bmp"
+          & $env:MIFCONV "stage/ShadowkeyStep180EGLIncremental.mif" "/B$($env:BMCONV)" "/c24,1" "stage/img0.bmp"
           if ($LASTEXITCODE -ne 0) { throw "mifconv failed" }
           if (!(Test-Path stage/ShadowkeyStep180EGLIncremental.mif)) { throw "Launcher MIF missing" }
       - name: Compile localized caption and registration resources

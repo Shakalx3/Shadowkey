@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - ".github/workflows/step176-egl-get-display.yml"
+      - ".github/workflows/step176-egl-initialize.yml"
       - "source_bundle/host/step176/**"
   workflow_dispatch:
 
@@ -99,7 +99,7 @@ jobs:
           gh release create "$tag" stage/ShadowkeyStep176EGLGetDisplay.exe \
             --repo "$GITHUB_REPOSITORY" \
             --title "Shadowkey Step176 deferred eglGetDisplay E32" \
-            --notes "Step174 GDI baseline with a single eglGetDisplay(EGL_DEFAULT_DISPLAY) followed by eglInitialize call after the user presses the center key. The center square turns green if a display handle is returned, red otherwise."
+            --notes "Step174 GDI baseline with a single eglGetDisplay(EGL_DEFAULT_DISPLAY) followed by eglInitialize call after the user presses the center key. The center square turns green only if eglInitialize succeeds; red means display acquisition or initialization failed. No EGL config, surface, context, or GLES drawing is attempted."
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
   package-sis:
     runs-on: windows-latest
@@ -167,13 +167,13 @@ jobs:
           $tag = "shadowkey-step176-sis-$env:GITHUB_RUN_ID"
           $versionedSis = "stage/ShadowkeyStep176EGLGetDisplay-$env:GITHUB_RUN_ID.sis"
           $hash = (Get-FileHash $versionedSis -Algorithm SHA256).Hash
-          gh release create $tag $versionedSis --repo $env:GITHUB_REPOSITORY --title "Shadowkey Step176 deferred eglInitialize test SIS" --notes "Install on Nokia N95 / S60 3rd Edition FP1. The GDI interface appears first. Press the center key once to call eglGetDisplay and eglInitialize from libgles_cm.dll. Center square turns green if EGL returns a valid display, red if it returns EGL_NO_DISPLAY. SHA256: $hash"
+          gh release create $tag $versionedSis --repo $env:GITHUB_REPOSITORY --title "Shadowkey Step176 deferred eglInitialize test SIS" --notes "Install on Nokia N95 / S60 3rd Edition FP1. The GDI interface appears first. Press the center key once to call eglGetDisplay and eglInitialize from libgles_cm.dll. Center square turns green only if eglInitialize succeeds; red means display acquisition or initialization failed. SHA256: $hash"
           if ($LASTEXITCODE -ne 0) { throw "GitHub release publication failed" }
       - name: Publish SIS and build logs as workflow artifact
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: shadowkey-step176-egl-get-display
+          name: shadowkey-step176-egl-initialize
           path: |
             stage/ShadowkeyStep176EGLGetDisplay-*.sis
             stage/ShadowkeyStep176EGLGetDisplay.exe

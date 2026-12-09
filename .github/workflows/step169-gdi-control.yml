@@ -4,11 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - ".github/workflows/step169-crypt3-first-person.yml"
-      - "source_bundle/host/step169/**"
-      - "source_bundle/host/step169/**"
-      - "source_bundle/host/step169/**"
-      - "source_bundle/host/step169/**"
+      - ".github/workflows/step169-gdi-control.yml"
       - "source_bundle/host/step169/**"
   workflow_dispatch:
 
@@ -43,7 +39,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ZONE=source_bundle/shadowkey_step35_work/game_assets/The_Elder_Scrolls_Travels_Shadowkey/system/apps/6R51
           test -s source_bundle/host/step169/window_server.cc
           test -s source_bundle/host/step169/model.h
       - name: Configure and compile ARMv5 E32 application
@@ -86,7 +81,7 @@ jobs:
           gh release create "$tag" stage/ShadowkeyStep169GDI.exe \
             --repo "$GITHUB_REPOSITORY" \
             --title "Shadowkey Step169 GDI control test E32" \
-            --notes "Native S60 3rd Edition FP1 first-person Crypt3 dungeon explorer. Uses the decoded 128x128 level grid, collision mask and indexed Crypt3 stone texture."
+            --notes "Exact copy of the user-confirmed Step166 Window Server + GDI app; no EGL/GLES imports or calls."
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
   package-sis:
@@ -134,7 +129,7 @@ jobs:
         shell: pwsh
         run: |
           @(
-            '#{"Shadowkey Crypt3 Explorer"},(0xE000BEF5),1,0,0,TYPE=SA'
+            '#{"Shadowkey Step169 GDI Control"},(0xE000BEF5),1,0,0,TYPE=SA'
             '[0x102032BE], 0, 0, 0, {"S60 3rd Edition FP1"}'
             '%{"OpenAI"}'
             ':"OpenAI"'
@@ -166,7 +161,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: shadowkey-step169-native-3d-viewer
+          name: shadowkey-step169-gdi-control
           path: |
             stage/ShadowkeyStep169GDI-*.sis
             stage/ShadowkeyStep169GDI.exe

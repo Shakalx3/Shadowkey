@@ -15,4 +15,4 @@ target_link_libraries(ShadowkeyStep179EGLSurfaceContext PRIVATE
     Symbian::WindowServer
     Symbian::Gdi
     "${STEP179_PROXY}")
-symbian_publish_executable(ShadowkeyStep179EGLSurfaceContext UID3 0xE000BEFD)
+symbian_publish_executable(ShadowkeyStep179EGLSurfaceContext UID3 0xE000BEFF)

@@ -91,6 +91,9 @@ echo "Compiling Eikon/CONE host and incremental EGL Window Server probe"
 "$CXX" "${COMMON_FLAGS[@]}" -c "$SRC/window_server.cc" -o "$OUT/step182_window_server.o"
 
 echo "Linking Eikon/CONE host with Symbian ARMv5 code/data segments"
+SUPC_LIB="$("$CXX" -print-file-name=libsupc++.a)"
+GCC_LIB="$("$CXX" -print-file-name=libgcc.a)"
+test -f "$SUPC_LIB" && test -f "$GCC_LIB"
 "$LD" --target1-abs --no-undefined \
   -Ttext 0x8000 -Tdata 0x400000 \
   --default-symver --soname="ShadowkeyStep182ConeEGL{000a0000}.exe" \
@@ -100,7 +103,7 @@ echo "Linking Eikon/CONE host with Symbian ARMv5 code/data segments"
   "$LIB/eikcore.dso" "$LIB/cone.dso" "$LIB/ws32.dso" "$LIB/gdi.dso" \
   "$LIB/dfpaeabi.dso" "$LIB/dfprvct2_2.dso" "$LIB/drtaeabi.dso" \
   "$LIB/scppnwdl.dso" "$LIB/drtrvct2_2.dso" "$LIB/libgles_cm.dso" \
-  -L"$BIN_DIR/../lib/gcc/arm-none-symbianelf/3.4.3" -lsupc++ -lgcc
+  "$SUPC_LIB" "$GCC_LIB"
 
 # Build the portable E32 converter used by the earlier verified EKA2 host path.
 if [ ! -d "$ELF2E32_SRC/.git" ]; then

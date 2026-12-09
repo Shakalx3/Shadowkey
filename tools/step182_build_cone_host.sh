@@ -47,7 +47,7 @@ export LD_LIBRARY_PATH="$BIN_DIR/../lib:$BIN_DIR/../lib32:${LD_LIBRARY_PATH:-}"
 PROXY_SOURCE="$GITHUB_WORKSPACE/stage/proxy/source"
 test -s "$PROXY_SOURCE/exports.S"
 "$CXX" -march=armv5te -marm -c "$PROXY_SOURCE/exports.S" -o "$OUT/libgles_cm_proxy.o"
-"$LD" -m armelf -shared --hash-style=sysv --build-id=none \
+"$LD" -m armsymbian -shared --hash-style=sysv --build-id=none \
   --soname=libgles_cm.dso --version-script="$PROXY_SOURCE/exports.map" \
   -T "$PROXY_SOURCE/proxy.ld" "$OUT/libgles_cm_proxy.o" -o "$OUT/libgles_cm.dso"
 

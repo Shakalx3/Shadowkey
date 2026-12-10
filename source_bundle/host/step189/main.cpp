@@ -107,6 +107,29 @@ static void DrawCrypt3(CFbsBitmap& bitmap, TInt width, TInt height,
 
 
 struct TPropVertex2D { TReal x; TReal y; TReal depth; TReal invDepth; };
+struct TPropClipVertex { TReal lateral; TReal vertical; TReal depth; TReal u; TReal v; };
+
+static TPropClipVertex InterpolatePropVertex(const TPropClipVertex& a,
+                                              const TPropClipVertex& b,TReal t)
+    {
+    TPropClipVertex r;
+    r.lateral=a.lateral+(b.lateral-a.lateral)*t;
+    r.vertical=a.vertical+(b.vertical-a.vertical)*t;
+    r.depth=a.depth+(b.depth-a.depth)*t;
+    r.u=a.u+(b.u-a.u)*t;
+    r.v=a.v+(b.v-a.v)*t;
+    return r;
+    }
+
+static TPropVertex2D ProjectPropVertex(const TPropClipVertex& v,TInt width,TInt height)
+    {
+    TPropVertex2D r;
+    r.depth=v.depth;
+    r.invDepth=1.0/v.depth;
+    r.x=width*0.5+v.lateral*KPropFocal/v.depth;
+    r.y=height*0.5-v.vertical*KPropFocal/v.depth;
+    return r;
+    }
 
 static void DrawPropTriangle(TUint16* pixels, TInt stride, TInt width, TInt height,
                              const TReal* wallDepth, const TModelData& model,
@@ -167,7 +190,7 @@ static void DrawCrypt3Props(TUint16* pixels, TInt width, TInt height,
         if (centerDepth<=0.25 || centerDepth>KPropFarClip) continue;
         const TModelData& model=KCrypt3PropModels[p.modelIndex];
         if (!model.vertices || !model.faces || model.vertexCount<=0 || model.vertexCount>64) continue;
-        TPropVertex2D projected[64];
+        TPropClipVertex camera[64];
         TReal cs=1.0, sn=0.0;
         Math::Sin(sn,p.yaw);
         Math::Cos(cs,p.yaw);
@@ -178,27 +201,53 @@ static void DrawCrypt3Props(TUint16* pixels, TInt width, TInt height,
             TReal rx=lx*cs-lz*sn;
             TReal ry=lx*sn+lz*cs;
             TReal vx=(p.x+rx)-posX, vy=(p.y+ry)-posY;
-            TReal depth=vx*dirX+vy*dirY;
-            if (depth<0.18) depth=0.18;
-            TReal lateral=vx*rightX+vy*rightY;
-            projected[v].depth=depth;
-            projected[v].invDepth=1.0/depth;
-            projected[v].x=width*0.5+lateral*KPropFocal/depth;
-            projected[v].y=height*0.5-(ly+p.z-1.35)*KPropFocal/depth;
+            camera[v].depth=vx*dirX+vy*dirY;
+            camera[v].lateral=vx*rightX+vy*rightY;
+            camera[v].vertical=ly+p.z-1.35;
             }
         for (TInt f=0;f<model.faceCount;++f)
             {
             const TModelFace& face=model.faces[f];
             if (face.a<0 || face.b<0 || face.c<0 ||
                 face.a>=model.vertexCount || face.b>=model.vertexCount || face.c>=model.vertexCount) continue;
-            const TPropVertex2D& a=projected[face.a];
-            const TPropVertex2D& b=projected[face.b];
-            const TPropVertex2D& c=projected[face.c];
-            if (a.depth>KPropFarClip && b.depth>KPropFarClip && c.depth>KPropFarClip) continue;
-            // Avoid exploding projected bounds when a prop triangle crosses the camera plane.
-            // A proper near-plane polygon clip can replace this conservative rejection later.
-            if (a.depth<0.28 || b.depth<0.28 || c.depth<0.28) continue;
-            DrawPropTriangle(pixels,stride,width,height,wallDepth,model,a,b,c,face.u0,face.v0,face.u1,face.v1,face.u2,face.v2);
+            TPropClipVertex input[3], output[4];
+            TInt indices[3]={face.a,face.b,face.c};
+            TInt uv[3][2]={{face.u0,face.v0},{face.u1,face.v1},{face.u2,face.v2}};
+            for(TInt k=0;k<3;++k)
+                {
+                input[k]=camera[indices[k]];
+                input[k].u=uv[k][0]/256.0;
+                input[k].v=uv[k][1]/256.0;
+                }
+            TInt outCount=0;
+            const TReal nearDepth=0.28;
+            for(TInt k=0;k<3;++k)
+                {
+                const TPropClipVertex& a=input[k];
+                const TPropClipVertex& b=input[(k+1)%3];
+                TBool aInside=(a.depth>=nearDepth), bInside=(b.depth>=nearDepth);
+                if(aInside && bInside) output[outCount++]=b;
+                else if(aInside && !bInside)
+                    {
+                    TReal t=(nearDepth-a.depth)/(b.depth-a.depth);
+                    output[outCount++]=InterpolatePropVertex(a,b,t);
+                    }
+                else if(!aInside && bInside)
+                    {
+                    TReal t=(nearDepth-a.depth)/(b.depth-a.depth);
+                    output[outCount++]=InterpolatePropVertex(a,b,t);
+                    output[outCount++]=b;
+                    }
+                }
+            if(outCount<3) continue;
+            TPropVertex2D projected[4];
+            for(TInt k=0;k<outCount;++k) projected[k]=ProjectPropVertex(output[k],width,height);
+            for(TInt k=1;k<outCount-1;++k)
+                DrawPropTriangle(pixels,stride,width,height,wallDepth,model,
+                    projected[0],projected[k],projected[k+1],
+                    (TInt)(output[0].u*256.0),(TInt)(output[0].v*256.0),
+                    (TInt)(output[k].u*256.0),(TInt)(output[k].v*256.0),
+                    (TInt)(output[k+1].u*256.0),(TInt)(output[k+1].v*256.0));
             }
         }
     }

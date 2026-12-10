@@ -946,3 +946,17 @@ After that, proceed incrementally with scene loading, camera controls, and playe
   - SIS filename / workflow title fix: 75952622e3f2a0f20a1bbce7f3aa1710df51ceb9
 - New ARMv5 build workflow run: 48504757342; status pending at checkpoint.
 - Caveat: entity yaw convention and exact placement-axis/origin calibration remain provisional. Device-side visual verification is required; this build is a test of the rendering path, not a claim that every object will already align perfectly with the original level.
+
+
+## 2026-12-10 — Crypt3 textured payload and installer recovery
+
+- User reported that the Crypt3 SIS did not install and explicitly rejected another flat-color-only test.
+- Enabled the original Crypt3 wall-atlas export in the native build (removed the `--no-texture` flag).
+- Replaced flat-color wall rendering with sampling from the exported 64x64 Crypt3 palette atlas.
+- Replaced flat-color prop triangles with perspective-correct sampling of each source model's embedded RGB444 texture, including the source transparent-color key.
+- Floor and ceiling remain flat; the user had previously approved omitting their textures for N95 performance.
+- Changed the application UID3 from `0xE000BF08` to fresh `0xE000BF09` consistently in CMake, registration resource and SIS package header, to avoid a possible collision with an earlier partial install.
+- Source commits: workflow `5bd48647394fd975f30d06569861876c8150d252`; renderer `161ec7a84f8beec62e3dc95c0c507be84ac0fcb1`.
+- Build/SIS and on-device installation validation: pending.
+- Important: this stage includes actual wall and static-prop texture pixels in the executable payload; it is still not the complete Shadowkey resource set (NPCs, animation sets, sounds, music, and other levels are not included).
+- Next: verify ARMv5 compilation, inspect SIS size and release asset, then have the user test installation and textured rendering on the N95.

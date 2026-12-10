@@ -89,10 +89,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag="shadowkey-step196-e32-$GITHUB_RUN_ID"
+          tag="shadowkey-step197-e32-$GITHUB_RUN_ID"
           gh release create "$tag" stage/ShadowkeyStep189Scene.exe \
             --repo "$GITHUB_REPOSITORY" \
-            --title "Shadowkey Step196 goblin animation viewer E32" \
+            --title "Shadowkey Step197 goblin animation viewer E32" \
             --notes "First S60 FP1 3D scene: textured goblin NPC in a procedural perspective dungeon room. Uses the previously validated software rasterizer; GLES acceleration is a separate follow-up."
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
@@ -151,7 +151,7 @@ jobs:
           & $env:MAKESIS -v stage/ShadowkeyStep189Scene.pkg stage/ShadowkeyStep189Scene.sis
           if ($LASTEXITCODE -ne 0) { throw "makesis failed" }
           if (!(Test-Path stage/ShadowkeyStep189Scene.sis)) { throw "SIS was not generated" }
-          $versionedSis = "stage/ShadowkeyStep196-$env:GITHUB_RUN_ID.sis"
+          $versionedSis = "stage/ShadowkeyStep197-$env:GITHUB_RUN_ID.sis"
           Copy-Item stage/ShadowkeyStep189Scene.sis $versionedSis
           $hash = (Get-FileHash $versionedSis -Algorithm SHA256).Hash
           "SIS SHA256: $hash"
@@ -163,19 +163,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $tag = "shadowkey-step196-sis-$env:GITHUB_RUN_ID"
-          $versionedSis = "stage/ShadowkeyStep196-$env:GITHUB_RUN_ID.sis"
+          $tag = "shadowkey-step197-sis-$env:GITHUB_RUN_ID"
+          $versionedSis = "stage/ShadowkeyStep197-$env:GITHUB_RUN_ID.sis"
           $hash = (Get-FileHash $versionedSis -Algorithm SHA256).Hash
-          gh release create $tag $versionedSis --repo $env:GITHUB_REPOSITORY --title "Shadowkey Step196 goblin animation viewer SIS" --notes "Install on Nokia N95 / S60 3rd Edition FP1. Shows the textured goblin in a perspective dungeon room with floor grid and stone side/rear walls. SHA256: $hash"
+          gh release create $tag $versionedSis --repo $env:GITHUB_REPOSITORY --title "Shadowkey Step197 goblin animation viewer SIS" --notes "Install on Nokia N95 / S60 3rd Edition FP1. Shows the textured goblin in a perspective dungeon room with floor grid and stone side/rear walls. SHA256: $hash"
           if ($LASTEXITCODE -ne 0) { throw "GitHub release publication failed" }
 
       - name: Publish SIS and build logs as workflow artifact
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: shadowkey-step196-goblin-viewer
+          name: shadowkey-step197-goblin-viewer
           path: |
-            stage/ShadowkeyStep196-*.sis
+            stage/ShadowkeyStep197-*.sis
             stage/ShadowkeyStep189Scene.exe
             stage/ShadowkeyStep189Scene.pkg
             stage/epocrc.log

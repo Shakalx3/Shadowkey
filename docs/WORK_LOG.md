@@ -514,11 +514,12 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 
 
 
-## 2026-12-10 — Step183 physical-device result: EGL pbuffer context confirmed
+## 2026-12-10 — Step183 physical-device milestone PASSED: EGL context made current
 
-- User tested Step183 on the Nokia N95 RM-320 and reported that the center indicator reached **purple** after the four staged center-key presses.
-- Step183 stage mapping: green = display/init/config; yellow = 128×128 pbuffer created; blue = EGL context created; purple = `eglMakeCurrent` succeeded.
-- This confirms on the physical device that `eglCreatePbufferSurface`, `eglCreateContext` and `eglMakeCurrent` all complete successfully on the pbuffer path. It does not confirm the native `RWindow` surface path and does not yet prove GLES drawing or hardware acceleration.
+- **SUCCESSFUL DEVICE TEST:** Step183 was installed and tested on the physical Nokia N95 RM-320. The user advanced all four diagnostic stages and the indicator reached **purple**; no crash occurred during this test.
+- Stage results: green = `eglGetDisplay` / `eglInitialize` / `eglChooseConfig` succeeded; yellow = 128×128 `eglCreatePbufferSurface` succeeded; blue = `eglCreateContext` succeeded; purple = `eglMakeCurrent` succeeded.
+- **Milestone achieved:** EGL pbuffer surface creation, EGL context creation, and making that context current are confirmed working on the actual N95. This is a completed and successful milestone, not merely a build result.
+- Scope limitation: this confirms the off-screen pbuffer path only. It does not confirm the native `RWindow` surface path, GLES drawing/readback, or hardware acceleration. Those remain separate follow-up milestones.
 
 ## 2026-12-10 — Step184 GLES 1.1 triangle/readback test built and published
 

@@ -513,8 +513,6 @@ static void DrawTexturedModel(CFbsBitmap& aBitmap, const TModelData& aModel,
                         depth[index]=(TUint16)Min(depthKey,65535);
                         }
                     }
-                ++w0; // overwritten below by exact fixed-point x-step
-                w0-=1;
                 w0+=w0dx; w1+=w1dx;
                 uq+=uStep; vq+=vStep; dQ+=dDx;
                 ++index;

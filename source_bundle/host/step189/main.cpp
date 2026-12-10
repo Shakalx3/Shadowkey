@@ -503,8 +503,8 @@ static TInt RunViewer()
                     // around the vertical axis at roughly one full turn per 20 s.
                     TReal sinYaw = 0.3428978;
                     TReal cosYaw = 0.9393727;
-                    const TReal stepSin = 0.023268;
-                    const TReal stepCos = 0.9997294;
+                    const TReal stepSin = 0.017451;
+                    const TReal stepCos = 0.999848;
                     TInt rotationFrames = 0;
                     TReal animationPosition = 0.0;
 
@@ -531,7 +531,7 @@ static TInt RunViewer()
                         TRequestStatus timerStatus;
                         session.EventReady(&eventStatus);
                         session.RedrawReady(&redrawStatus);
-                        timer.After(timerStatus, 66666);
+                        timer.After(timerStatus, 50000);
 
                         while (running)
                             {
@@ -576,7 +576,7 @@ static TInt RunViewer()
                                     }
                                 // Half a source frame per rendered update gives
                                 // one interpolated midpoint between each original pose.
-                                animationPosition += 0.75; // 1.5x playback speed; retain interpolated sampling
+                                animationPosition += 0.675; // 1.2x faster than Step193 at 40 updates/s
                                 if (animationPosition >= Max(1, KModels[0].animationFrameCount))
                                     animationPosition -= Max(1, KModels[0].animationFrameCount);
                                 DrawTexturedModel(frame, KModels[0],
@@ -584,7 +584,7 @@ static TInt RunViewer()
                                                   sinYaw, cosYaw, animationPosition);
                                 window.Invalidate(full);
                                 session.Flush();
-                                timer.After(timerStatus, 33333);
+                                timer.After(timerStatus, 25000);
                                 }
                             }
                         timer.Cancel();

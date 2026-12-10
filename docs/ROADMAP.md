@@ -43,13 +43,13 @@ Status legend: DONE = confirmed by build/device test; PARTIAL = prototype exists
 | `eglGetDisplay(EGL_DEFAULT_DISPLAY)` | DONE | Confirmed on RM-320 in Step178. |
 | `eglInitialize` | DONE | Confirmed on RM-320 in Step178. |
 | `eglChooseConfig` | DONE | Center indicator turned green on RM-320 in Step178. |
-| `eglCreateWindowSurface` with Symbian `RWindow` | IN PROGRESS | Step179 crashed; exact failing call unknown. |
-| `eglCreateContext` | IN PROGRESS | Not independently confirmed on device. |
-| `eglMakeCurrent` | IN PROGRESS | Not independently confirmed on device. |
-| Isolate each EGL call with separate input | IN PROGRESS | Step180 prepared; CI retry pending after transient API rate limit. |
+| `eglCreateWindowSurface` with Symbian `RWindow` | IN PROGRESS | Step179/180 crashed on the native-window path; pbuffer path now isolates EGL core. |
+| `eglCreatePbufferSurface` | DONE | Step183 reached yellow on the N95, confirming a 128×128 pbuffer was created. |\n| `eglCreateContext` | DONE | Step183 reached blue on the N95. |
+| `eglMakeCurrent` | DONE | Step183 reached purple on the N95; make-current succeeded for the pbuffer context. |
+| Isolate each EGL call with separate input | DONE | Step183 separates display/config, pbuffer, context and make-current into four keypresses. |
 | Confirm EGL native-window handle type/ownership | TODO | Verify Symbian EGL contract; do not assume `&RWindow` is correct. |
 | Clear screen through GLES | TODO | First GL call after context is current. |
-| Draw a GLES triangle | TODO | Minimal hardware-rendered proof. |
+| Draw and read back a GLES triangle | IN PROGRESS | Step184 builds a GLES 1.1 triangle into a pbuffer and verifies its center pixel; physical-device test pending. |
 | Draw a textured triangle | TODO | Validate texture upload, filtering and pixel format. |
 | Render extracted goblin model through GLES | TODO | Move validated mesh/UV/texture data to GPU buffers. |
 | Depth testing, culling, blending and viewport | TODO | Establish correct state and coordinate conventions. |

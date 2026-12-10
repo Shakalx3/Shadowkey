@@ -973,3 +973,18 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - Build and publication are verified. The user's previous installation failure is not proven resolved until this fresh-UID SIS is installed on the physical N95.
 - This build embeds Crypt3's exported 64x64 wall atlas and the seven static prop model textures; floor and ceiling remain flat. NPC models, animations, audio and other levels are not included.
 - Next: user tests installation and confirms wall/prop texture appearance and frame rate on the Nokia N95.
+
+
+## 2026-12-10 — Retry Crypt3 SIS after Symbian reports “update error”
+
+- Device feedback: the SIS built in run 48507669094 failed during installation with Symbian's “error updating” message, despite the user not seeing an installed app.
+- Working hypothesis: a failed prior SIS attempt may have left an installer registry entry, or Symbian is resolving the package as an upgrade. This is not yet proven.
+- Changed the executable UID3, registration resource UID3, and SIS package UID consistently from 0xE000BF09 to a new value, 0xE000BF0A. This forces Symbian to treat the retry as a distinct application package.
+- Updated release notes to correctly state that walls are textured.
+- Commit: 3d5986bc04df5a9b53f94b5e0b26e293af9b6347.
+- GitHub Actions run: 48508427297 — build-e32 and package-sis both completed successfully.
+- Published release: shadowkey-crypt3-firstperson-sis-48508427297.
+- SIS: ShadowkeyCrypt3-48508427297.sis (52,960 bytes).
+- SHA-256: 2FD5BB71301B9E19057FF76324748D28EEBCB6B37601335DD1AF05C2CC7829AB.
+- Download: https://github.com/Shakalx3/Shadowkey/releases/download/shadowkey-crypt3-firstperson-sis-48508427297/ShadowkeyCrypt3-48508427297.sis
+- Device installation remains unverified. Next action: user tests this distinct-UID SIS. If it still reports an update error, request the exact on-screen message/screenshot and investigate package registry/version/signature behavior rather than incrementing UIDs blindly.

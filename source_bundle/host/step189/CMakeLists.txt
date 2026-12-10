@@ -10,4 +10,4 @@ target_link_libraries(ShadowkeyStep189Scene PRIVATE
     Symbian::Gdi
     Symbian::BitmapGdi
     Symbian::FontStore)
-symbian_publish_executable(ShadowkeyStep189Scene UID3 0xE000BF09)
+symbian_publish_executable(ShadowkeyStep189Scene UID3 0xE000BF0A)

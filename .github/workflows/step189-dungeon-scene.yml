@@ -10,6 +10,8 @@ on:
       - "tools/export_native_viewer_mesh.py"
       - "tools/export_native_crypt3_props.py"
       - "source_bundle/shadowkey_step35_work/game_assets/The_Elder_Scrolls_Travels_Shadowkey/system/apps/6R51/Crypt3.ent"
+      - "source_bundle/shadowkey_step35_work/game_assets/The_Elder_Scrolls_Travels_Shadowkey/system/apps/6R51/Crypt3.zmp"
+      - "tools/export_native_crypt3_level.py"
       - "source_bundle/shadowkey_step35_work/game_assets/The_Elder_Scrolls_Travels_Shadowkey/system/apps/6R51/Crypt3_models.txt"
       - "tools/forensic_model_record_layout.py"
       - "source_bundle/shadowkey_step35_work/game_assets/The_Elder_Scrolls_Travels_Shadowkey/system/apps/6R51/models.huge"
@@ -43,13 +45,13 @@ jobs:
           echo "TOOLCHAIN_FILE=$(realpath "$toolchain_file")" >> "$GITHUB_ENV"
           echo "MODERN_ROOT=$(dirname "$(dirname "$(realpath "$toolchain_file")")")" >> "$GITHUB_ENV"
 
-      - name: Export selected Shadowkey NPC mesh and texture
+      - name: Export Crypt3 walkability grid and original static props
         shell: bash
         run: |
           set -euo pipefail
           ZONE=source_bundle/shadowkey_step35_work/game_assets/The_Elder_Scrolls_Travels_Shadowkey/system/apps/6R51
-          python3 tools/forensic_model_record_layout.py "$ZONE"
-          python3 tools/export_native_viewer_mesh.py "$ZONE"
+          python3 tools/export_native_crypt3_level.py "$ZONE" source_bundle/host/step189/level_data.h --no-texture
+          test -s source_bundle/host/step189/level_data.h
           python3 tools/export_native_crypt3_props.py "$ZONE"
           test -s source_bundle/host/step189/crypt3_prop_data.h
           cat source_bundle/host/step189/crypt3_prop_manifest.json
@@ -95,11 +97,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag="shadowkey-step201-e32-$GITHUB_RUN_ID"
+          tag="shadowkey-crypt3-firstperson-e32-$GITHUB_RUN_ID"
           gh release create "$tag" stage/ShadowkeyStep189Scene.exe \
             --repo "$GITHUB_REPOSITORY" \
-            --title "Shadowkey Step201 goblin animation viewer E32" \
-            --notes "First S60 FP1 3D scene: textured goblin NPC in a procedural perspective dungeon room. Uses the previously validated software rasterizer; GLES acceleration is a separate follow-up."
+            --title "Shadowkey Crypt3 first-person explorer E32" \
+            --notes "S60 FP1 first-person Crypt3 grid explorer. Uses the original 128x128 walkability map, collision, flat-color wall raycasting and distance fog. Floor and ceiling textures are omitted for N95 performance."
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
   package-sis:
@@ -157,7 +159,7 @@ jobs:
           & $env:MAKESIS -v stage/ShadowkeyStep189Scene.pkg stage/ShadowkeyStep189Scene.sis
           if ($LASTEXITCODE -ne 0) { throw "makesis failed" }
           if (!(Test-Path stage/ShadowkeyStep189Scene.sis)) { throw "SIS was not generated" }
-          $versionedSis = "stage/ShadowkeyStep201-$env:GITHUB_RUN_ID.sis"
+          $versionedSis = "stage/ShadowkeyCrypt3-$env:GITHUB_RUN_ID.sis"
           Copy-Item stage/ShadowkeyStep189Scene.sis $versionedSis
           $hash = (Get-FileHash $versionedSis -Algorithm SHA256).Hash
           "SIS SHA256: $hash"
@@ -169,17 +171,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $tag = "shadowkey-step201-sis-$env:GITHUB_RUN_ID"
+          $tag = "shadowkey-crypt3-firstperson-sis-$env:GITHUB_RUN_ID"
           $versionedSis = "stage/ShadowkeyStep201-$env:GITHUB_RUN_ID.sis"
           $hash = (Get-FileHash $versionedSis -Algorithm SHA256).Hash
-          gh release create $tag $versionedSis --repo $env:GITHUB_REPOSITORY --title "Shadowkey Step201 goblin animation viewer SIS" --notes "Install on Nokia N95 / S60 3rd Edition FP1. Shows the textured goblin in a perspective dungeon room with floor grid and stone side/rear walls. SHA256: $hash"
+          gh release create $tag $versionedSis --repo $env:GITHUB_REPOSITORY --title "Shadowkey Crypt3 first-person explorer SIS" --notes "Install on Nokia N95 / S60 3rd Edition FP1. First-person exploration of Crypt3 using its original walkability grid, collision and untextured raycast walls. Flat-color floor/ceiling; no floor or ceiling textures. SHA256: $hash"
           if ($LASTEXITCODE -ne 0) { throw "GitHub release publication failed" }
 
       - name: Publish SIS and build logs as workflow artifact
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: shadowkey-step201-goblin-viewer
+          name: shadowkey-crypt3-firstperson
           path: |
             stage/ShadowkeyStep201-*.sis
             stage/ShadowkeyStep189Scene.exe

@@ -828,3 +828,42 @@ After that, proceed incrementally with scene loading, camera controls, and playe
   - MEM: total allocated bytes on the application's default heap, in MiB (not total system RAM).
 - The memory figure is sampled with User::AllocSize; it reports allocated application heap bytes, not free memory or system-wide RAM.
 - Build and device validation pending. Compare FPS, texture mapping, depth stability, and goblin silhouette against Step200 before accepting the optimization.
+
+
+## Step202 — perspective-correct UV interpolation attempt (2026-12-10)
+
+- Replaced affine UV interpolation with perspective-correct interpolation in blocks of eight pixels, using 64-bit division at each block boundary.
+- The build completed, but the physical Nokia N95 test regressed to approximately 3 FPS. This approach was rejected for performance and is not the accepted baseline.
+- Source commit: `6836e9af0ffaf8a6f3d8ff1b0e73a5c103bd2e22`.
+- Device result: **failed performance target**; texture mapping was restored, but the frame rate was unacceptable.
+
+
+## Step203 — scanline perspective-correct UV interpolation (2026-12-10)
+
+- Changed perspective correction to calculate perspective-correct UV values at each scanline's start and end, then interpolate across that scanline. This reduced division frequency compared with Step202 while preserving the original triangle geometry.
+- Source commit: `6982713893d1306023f7ccb3ae9210723f9afdfd`; workflow run `48499484151`.
+- Physical N95 result: texture mapping looked correct, but performance was only approximately 5–6 FPS. Better visual correctness, but still too slow for the preferred target.
+
+
+## Step204 — fast affine interpolation with centroid UV correction (2026-12-10)
+
+- Returned to the Step201 fixed-point affine rasterizer and added a lightweight per-triangle centroid-derived UV correction, avoiding the scanline perspective divisions.
+- Source commit: `2c0737df66d0ac7cbc52dcda5b917b7ecb4149ad`; workflow run `48500213597`.
+- Physical N95 result: approximately 12 FPS, but the goblin texture remained visibly distorted. This was not accepted as a visual success.
+
+
+## Step205 — reciprocal lookup acceleration for perspective-correct UVs (2026-12-10)
+
+- Started from the Step203 scanline perspective-correct renderer and replaced repeated 64-bit divisions with a normalized reciprocal lookup table and reciprocal-based span stepping.
+- Added `FastDivideQ16`, using a 1,024-entry reciprocal table, and used reciprocal multiplication to step UVs across each scanline. The goal was to recover performance without returning to the visibly distorted affine mapping.
+- Source commit: `40cbcc0ab296dea80ef3963836bd2431fdc1501b`.
+- GitHub Actions run `48500912853` completed successfully:
+  https://github.com/Shakalx3/Shadowkey/actions/runs/48500912853
+- Both `build-e32` and `package-sis` jobs succeeded. The SIS was published and verified:
+  - Release tag: `shadowkey-step201-sis-48500912853` (workflow naming remains stale; this is the Step205 code).
+  - Asset: `ShadowkeyStep201-48500912853.sis` (90,200 bytes).
+  - Direct download: https://github.com/Shakalx3/Shadowkey/releases/download/shadowkey-step201-sis-48500912853/ShadowkeyStep201-48500912853.sis
+- Physical Nokia N95 RM-320 test: **successful**. User confirmed the goblin texture is correct and measured approximately 10 FPS. User considers this acceptable for now, while preferring further improvement if it can be achieved without sacrificing texture correctness.
+- Step205 is accepted as the current known-good renderer baseline. Keep its texture mapping and performance as the comparison point for future optimization. Do not replace it with a faster but visibly distorted renderer without the user's approval.
+- Future fallback idea, not yet implemented: retain the fast affine rasterizer and pre-subdivide only large triangles (a PS1-style approach) to reduce visible texture warping. Treat this as an experiment; additional triangles may increase rasterization cost, so benchmark on device before accepting it.
+- Next: preserve Step205 as the stable baseline. Any later optimization should be isolated, reversible, and compared on the physical N95 for both texture correctness and FPS.

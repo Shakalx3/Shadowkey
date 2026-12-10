@@ -365,7 +365,7 @@ static void DrawFpsOverlay(TUint16* pixels, TInt stride, TInt width,
 static void DrawTexturedModel(CFbsBitmap& aBitmap, const TModelData& aModel,
                                TInt aWidth, TInt aHeight,
                                TReal aSinYaw, TReal aCosYaw, TReal aAnimationPosition,
-                               TInt aFps)
+                               TInt aFps, TProjectedPoint* projected, TReal* depth)
     {
     if (aModel.vertexCount <= 0 || aModel.vertexCount > 2048 ||
         aModel.faceCount <= 0 || aModel.faceCount > 8192 ||
@@ -373,16 +373,10 @@ static void DrawTexturedModel(CFbsBitmap& aBitmap, const TModelData& aModel,
         aWidth <= 0 || aHeight <= 0) return;
     TReal cx=0.0, cy=0.0, cz=0.0, scale=1.0;
     CalculateModelBounds(aModel,cx,cy,cz,scale);
-    TProjectedPoint* projected=static_cast<TProjectedPoint*>(
-        User::Alloc(sizeof(TProjectedPoint)*aModel.vertexCount));
+    // Scratch arrays are allocated once by RunViewer and reused for every frame.
+    // Avoiding per-frame heap allocation/free reduces allocator overhead and fragmentation.
+    if (!projected || !depth) return;
     TInt stride=CFbsBitmap::ScanLineLength(aWidth,EColor64K)/2;
-    TReal* depth=static_cast<TReal*>(User::Alloc(sizeof(TReal)*stride*aHeight));
-    if (!projected || !depth)
-        {
-        if (projected) User::Free(projected);
-        if (depth) User::Free(depth);
-        return;
-        }
 
     // Select one of the source model's embedded geometry poses.
     TInt poseCount = Max(1, aModel.animationFrameCount);
@@ -404,16 +398,19 @@ static void DrawTexturedModel(CFbsBitmap& aBitmap, const TModelData& aModel,
     if (!pixels)
         {
         aBitmap.UnlockHeap(ETrue);
-        User::Free(depth);
-        User::Free(projected);
         return;
         }
+    // Only visible pixels are sampled by the rasterizer. Do not clear scanline
+    // padding: it is never addressed as a screen pixel or depth sample.
     for (TInt y=0;y<aHeight;++y)
-        for (TInt x=0;x<stride;++x)
+        {
+        TInt row=y*stride;
+        for (TInt x=0;x<aWidth;++x)
             {
-            pixels[y*stride+x]=0x0841;
-            depth[y*stride+x]=0.002;
+            pixels[row+x]=0x0841;
+            depth[row+x]=0.002;
             }
+        }
 
     DrawDungeonBackdrop(pixels,stride,aWidth,aHeight);
 
@@ -506,8 +503,6 @@ static void DrawTexturedModel(CFbsBitmap& aBitmap, const TModelData& aModel,
         }
     DrawFpsOverlay(pixels,stride,aWidth,aHeight,aFps);
     aBitmap.UnlockHeap(ETrue);
-    User::Free(depth);
-    User::Free(projected);
     }
 
 static void DrawCurrentFrame(RWindow& aWindow, CWindowGc& aGc,
@@ -568,11 +563,24 @@ static TInt RunViewer()
                     // The goblin is placed inside a procedural stone room. The room is rendered into the same framebuffer first.
                     CFbsBitmap frame;
                     error = frame.Create(size, EColor64K);
+                    TProjectedPoint* projected = NULL;
+                    TReal* depth = NULL;
+                    TInt stride = CFbsBitmap::ScanLineLength(size.iWidth,EColor64K)/2;
+                    if (error == KErrNone)
+                        {
+                        projected = static_cast<TProjectedPoint*>(
+                            User::Alloc(sizeof(TProjectedPoint)*KModels[0].vertexCount));
+                        depth = static_cast<TReal*>(
+                            User::Alloc(sizeof(TReal)*stride*size.iHeight));
+                        if (!projected || !depth)
+                            error = KErrNoMemory;
+                        }
                     if (error == KErrNone)
                         {
                         DrawTexturedModel(frame, KModels[0],
                                           size.iWidth, size.iHeight,
-                                          sinYaw, cosYaw, animationPosition, 0);
+                                          sinYaw, cosYaw, animationPosition, 0,
+                                          projected, depth);
                         window.Invalidate(full);
                         session.Flush();
                         }
@@ -652,7 +660,8 @@ static TInt RunViewer()
                                     animationPosition -= Max(1, KModels[0].animationFrameCount);
                                 DrawTexturedModel(frame, KModels[0],
                                                   size.iWidth, size.iHeight,
-                                                  sinYaw, cosYaw, animationPosition, displayedFps);
+                                                  sinYaw, cosYaw, animationPosition, displayedFps,
+                                                  projected, depth);
                                 window.Invalidate(full);
                                 session.Flush();
                                 timer.After(timerStatus, 25000);
@@ -661,6 +670,8 @@ static TInt RunViewer()
                         timer.Cancel();
                         timer.Close();
                         }
+                    if (depth) User::Free(depth);
+                    if (projected) User::Free(projected);
                     window.Close();
                     }
                 group.Close();

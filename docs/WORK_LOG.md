@@ -595,3 +595,10 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - Source is on branch `step187-continue-gles-ordinal-diagnostics`; this branch is intentionally separate from `main` until the new workflow is verified.
 - CI run, build conclusion, SIS asset, and device result: pending. No installer link is available until CI completes and the release asset is verified.
 - Next: verify the triggered ARMv5 build and SIS packaging. If CI passes, install Step187 and continue after error `92`; report each displayed stage/error through stage `14`. No GLES function calls or drawing are included.
+
+
+### Step187 CI failure and correction
+
+- First Step187 workflow run `48479051756` reached ARMv5 compilation but failed because `app.cc` includes `window_server.h` and that header had not been copied into the new Step187 source directory. The failure occurred at compile time; no E32 or SIS was produced.
+- Added `source_bundle/host/step187/window_server.h` with the Step187-specific include guard and `GuiWindowServerMain()` declaration. The correction was committed directly to `main` as `7038ab1648072231273a7124a42f12cc1a33611a`. This path is covered by the workflow push filter, so a fresh CI run should start automatically.
+- The first CI failure and this correction are recorded here. SIS packaging and device test remain pending; do not install or distribute an unverified artifact.

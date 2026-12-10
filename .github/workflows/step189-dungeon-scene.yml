@@ -1,5 +1,5 @@
 name: Shadowkey Crypt3 first-person explorer with static props
-# Step197: textured Crypt3 payload and fresh installer UID
+# Step198: correct E32 UID validation for fresh installer UID
 
 on:
   push:
@@ -82,7 +82,7 @@ jobs:
           assert b[0x10:0x14] == b"EPOC", "not an E32 image"
           uid1,uid2,uid3=struct.unpack_from("<III",b)
           assert uid1 == 0x1000007A, hex(uid1)
-          assert uid3 == 0xE000BF08, hex(uid3)
+          assert uid3 == 0xE000BF09, hex(uid3)
           print("E32 validation PASS:", len(b), "bytes", hex(uid3))
           PY
 

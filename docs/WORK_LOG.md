@@ -1029,3 +1029,12 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - SHA-256: 90B982A8D5AA9B1BA5B6CA8F5EC9D0ECC61B84A129D8579FA7850856DA073A84.
 - Download: https://github.com/Shakalx3/Shadowkey/releases/download/shadowkey-crypt3-firstperson-sis-48523665867/ShadowkeyCrypt3-48523665867.sis
 - Device rendering of the overlay is pending user test; build success is not device verification.
+
+
+## Step207 — Proper near-plane clipping for Crypt3 props (2026-12-10)
+
+- Device test of FPS-overlay build 48523665867: ordinary dungeon movement measured about 11–12 FPS. Large cask, other large barrels, chest/crate and iron maiden caused severe drops (roughly 2–5 FPS). Large cask and crate disappear when viewed head-on; two small barrels remain visible, though their yaw may be hard to judge because they are symmetric. Iron maiden remains visible but appears to rotate about 90 degrees when viewed directly.
+- Replaced the previous all-or-nothing triangle rejection for vertices closer than 0.28 units with actual triangle clipping against a 0.28-unit camera near plane. Intersections now interpolate camera-space lateral/vertical/depth and UV coordinates, then triangulate the clipped polygon. This should preserve visible portions of near-crossing chest/cask geometry instead of dropping the entire triangle and avoids the artificial projection-depth clamp.
+- This is a focused correctness fix, not yet a complete performance optimization. The per-pixel floating-point rasterizer remains expensive; the next device test will establish whether clipping improves visibility and whether the FPS behavior changes. The small-barrel and iron-maiden yaw observations remain diagnostic targets; no yaw convention change is made in this build.
+- Source commit: 9ce7d3ef9936583f86b4b10a968aa26b405e6765.
+- Build workflow: `.github/workflows/step189-dungeon-scene.yml` is configured for pushes to `main` touching this source; SIS build and device validation pending.

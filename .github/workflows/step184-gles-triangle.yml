@@ -1,4 +1,4 @@
-name: Shadowkey Step184 EGL incremental EGL diagnostic — ARMv5 SIS
+name: Shadowkey Step184 OpenGL ES 1.1 triangle test — ARMv5 SIS
 # Keep the known-good S60 FP1 installer layout used by Step178: E32 image plus
 # the minimal APP_REGISTRATION_INFO resource. No custom MIF/localized caption.
 
@@ -6,7 +6,7 @@ on:
   push:
     branches: [main]
     paths:
-      - ".github/workflows/step184-egl-pbuffer.yml"
+      - ".github/workflows/step184-gles-triangle.yml"
       - "source_bundle/host/step184/**"
   workflow_dispatch:
 
@@ -101,8 +101,8 @@ jobs:
           tag="shadowkey-step184-e32-$GITHUB_RUN_ID"
           gh release create "$tag" stage/ShadowkeyStep184GLESTriangle.exe \
             --repo "$GITHUB_REPOSITORY" \
-            --title "Shadowkey Step184 EGL incremental EGL diagnostic E32" \
-            --notes "Step184 incremental EGL diagnostic. The center key advances one EGL stage at a time."
+            --title "Shadowkey Step184 GLES triangle diagnostic E32" \
+            --notes "Step184 EGL pbuffer plus OpenGL ES 1.1 triangle/readback test. The center key advances one EGL stage at a time."
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
   package-sis:
     runs-on: windows-latest
@@ -146,7 +146,7 @@ jobs:
         shell: pwsh
         run: |
           @(
-            '#{"Shadowkey Step184 EGL Incremental"},(0xE000BF03),1,0,0,TYPE=SA'
+            '#{"Shadowkey Step184 GLES Triangle"},(0xE000BF03),1,0,0,TYPE=SA'
             '[0x102032BE], 0, 0, 0, {"S60 3rd Edition FP1"}'
             '%{"OpenAI"}'
             ':"OpenAI"'
@@ -170,7 +170,7 @@ jobs:
           $tag = "shadowkey-step184-sis-$env:GITHUB_RUN_ID"
           $versionedSis = "stage/ShadowkeyStep184GLESTriangle-$env:GITHUB_RUN_ID.sis"
           $hash = (Get-FileHash $versionedSis -Algorithm SHA256).Hash
-          gh release create $tag $versionedSis --repo $env:GITHUB_REPOSITORY --title "Shadowkey Step184 EGL incremental EGL diagnostic SIS" --notes "Install on Nokia N95 / S60 3rd Edition FP1. Each center-key press advances one EGL/GLES stage at a time. This test uses a 128x128 pbuffer, creates an EGL context, draws a GLES 1.1 triangle, then reads the center pixel back to verify rasterization. This uses the known-working plain Symbian entry point and S60 application registration layout. It creates a 128x128 EGL pbuffer and verifies a GLES 1.1 triangle with glReadPixels. SHA256: $hash"
+          gh release create $tag $versionedSis --repo $env:GITHUB_REPOSITORY --title "Shadowkey Step184 GLES triangle diagnostic SIS" --notes "Install on Nokia N95 / S60 3rd Edition FP1. Each center-key press advances one EGL/GLES stage at a time. This test uses a 128x128 pbuffer, creates an EGL context, draws a GLES 1.1 triangle, then reads the center pixel back to verify rasterization. This uses the known-working plain Symbian entry point and S60 application registration layout. It creates a 128x128 EGL pbuffer and verifies a GLES 1.1 triangle with glReadPixels. SHA256: $hash"
           if ($LASTEXITCODE -ne 0) { throw "GitHub release publication failed" }
       - name: Publish SIS and build logs as workflow artifact
         if: always()

@@ -988,3 +988,17 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - SHA-256: 2FD5BB71301B9E19057FF76324748D28EEBCB6B37601335DD1AF05C2CC7829AB.
 - Download: https://github.com/Shakalx3/Shadowkey/releases/download/shadowkey-crypt3-firstperson-sis-48508427297/ShadowkeyCrypt3-48508427297.sis
 - Device installation remains unverified. Next action: user tests this distinct-UID SIS. If it still reports an update error, request the exact on-screen message/screenshot and investigate package registry/version/signature behavior rather than incrementing UIDs blindly.
+
+
+## 2026-12-10 — Unique executable paths for Crypt3 SIS retry
+
+- User confirmed the only installation diagnostic is the generic Symbian message “Ошибка при обновлении”; no code or additional detail is displayed.
+- The prior retry changed UID3 but retained the same executable filename and registration resource path. A file-path ownership conflict with a remnant of an earlier package is a plausible hypothesis, not a confirmed diagnosis.
+- Changed UID3 to 0xE000BF0B and renamed the executable/application registration from ShadowkeyStep189Scene to ShadowkeyCrypt3Explorer, including the SIS target paths. This makes both package identity and installed file paths distinct.
+- Commits: ab6360bf2acbe7eb629e6b3d9f43c101606f80d9; 3b665fcb336fd05cdbe8b7361a4d67b559251c0d; ad5e060cd839c225353d68163699b3a19010aede; da2a2b44f639b7cd75813f7c6be0349785f595d3.
+- GitHub Actions run 48510972512: build-e32 and package-sis both succeeded.
+- Release: shadowkey-crypt3-firstperson-sis-48510972512.
+- Asset: ShadowkeyCrypt3-48510972512.sis, 52,956 bytes.
+- SHA-256: 62E40AD42A22B4ADDB3EF2EF1F4DCF4AC00A5B22144669EEAF4A747309FB6F13.
+- Download: https://github.com/Shakalx3/Shadowkey/releases/download/shadowkey-crypt3-firstperson-sis-48510972512/ShadowkeyCrypt3-48510972512.sis
+- Physical installation is still unverified. If this also fails, stop changing UIDs blindly; inspect the SIS package structure/signing/capabilities and Symbian package-manager logs or test a minimal known-good SIS against this device.

@@ -319,6 +319,7 @@ static TUint16 TinyGlyph(char c)
         case 'U': return 0x6B6F;
         case 'M': return 0x6F6F;
         case 'A': return 0x7BED;
+        case 'E': return 0x79E6;
         case 'R': return 0x7BE9;
         case '0': return 0x7B6F;
         case '1': return 0x2C97;
@@ -464,7 +465,7 @@ static void DrawTexturedModel(CFbsBitmap& aBitmap, const TModelData& aModel,
         const TInt w1dy=(TInt)(((TInt64)(x0-x2)*q)/areaI);
         const TInt64 sx2=(TInt64)minX*2+1;
         const TInt64 sy2=(TInt64)minY*2+1;
-        const TInt64 den=areaI*2;
+        const TInt64 den=areaI*4;
         TInt rowW0=(TInt)((((TInt64)(2*x1-sx2)*(2*y2-sy2)-
                             (TInt64)(2*y1-sy2)*(2*x2-sx2))*q)/den);
         TInt rowW1=(TInt)((((TInt64)(2*x2-sx2)*(2*y0-sy2)-

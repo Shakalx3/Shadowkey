@@ -1,4 +1,4 @@
-name: Shadowkey Step187 numeric GLES ordinal diagnostic — ARMv5 SIS
+name: Shadowkey Step187 continuing GLES ordinal diagnostic — ARMv5 SIS
 # Keep the known-good S60 FP1 installer layout used by Step178: E32 image plus
 # the minimal APP_REGISTRATION_INFO resource. No custom MIF/localized caption.
 
@@ -6,7 +6,7 @@ on:
   push:
     branches: [main]
     paths:
-      - ".github/workflows/step187-numeric-gles.yml"
+      - ".github/workflows/step187-continuing-gles.yml"
       - "source_bundle/host/step187/**"
   workflow_dispatch:
 
@@ -72,7 +72,7 @@ jobs:
             -DSYMBIAN_SDK_PREFIX="$MODERN_ROOT" \
             -DSYMBIAN_TARGET_ARCH=armv5t \
             -DSYMBIAN_RUNTIME_LEGACY_EKA2=ON \
-            -DSTEP186_PROXY="$GITHUB_WORKSPACE/stage/proxy/libgles_cm.dso" \
+            -DSTEP187_PROXY="$GITHUB_WORKSPACE/stage/proxy/libgles_cm.dso" \
             -DCMAKE_BUILD_TYPE=Release
           cmake --build build/step187 --target ShadowkeyStep187NumericGLES_e32 --parallel 2
           exe=$(find build/step187 -type f -name ShadowkeyStep187NumericGLES.exe -print -quit)
@@ -101,7 +101,7 @@ jobs:
           tag="shadowkey-step187-e32-$GITHUB_RUN_ID"
           gh release create "$tag" stage/ShadowkeyStep187NumericGLES.exe \
             --repo "$GITHUB_REPOSITORY" \
-            --title "Shadowkey Step187 numeric GLES ordinal diagnostic E32" \
+            --title "Shadowkey Step187 continuing GLES ordinal diagnostic E32" \
             --notes "Step187 verifies the known-good EGL pbuffer path, then dynamically loads libgles_cm.dll and resolves one GLES export ordinal per center-key press. It does not call GLES functions."
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
   package-sis:
@@ -170,7 +170,7 @@ jobs:
           $tag = "shadowkey-step187-sis-$env:GITHUB_RUN_ID"
           $versionedSis = "stage/ShadowkeyStep187NumericGLES-$env:GITHUB_RUN_ID.sis"
           $hash = (Get-FileHash $versionedSis -Algorithm SHA256).Hash
-          gh release create $tag $versionedSis --repo $env:GITHUB_REPOSITORY --title "Shadowkey Step187 numeric GLES ordinal diagnostic SIS" --notes "Install on Nokia N95 / S60 3rd Edition FP1. Each center-key press advances one diagnostic stage. The center indicator displays a two-digit number: 00 initial, 01–04 EGL stages, 05 library load, 06–14 export lookups; a failed GLES lookup is displayed as 81–95 but does not stop later ordinal checks; 81–95 indicate errors. This diagnostic uses the known-working Step183 EGL pbuffer path. Unlike Step186, it continues to the next GLES ordinal after a missing export, so one missing ordinal cannot hide later results. GLES is loaded with RLibrary and its nine export ordinals are resolved individually; no GLES function is called. SHA256: $hash"
+          gh release create $tag $versionedSis --repo $env:GITHUB_REPOSITORY --title "Shadowkey Step187 continuing GLES ordinal diagnostic SIS" --notes "Install on Nokia N95 / S60 3rd Edition FP1. Each center-key press advances one diagnostic stage. The center indicator displays a two-digit number: 00 initial, 01–04 EGL stages, 05 library load, 06–14 export lookups; a failed GLES lookup is displayed as 81–95 but does not stop later ordinal checks; 81–95 indicate errors. This diagnostic uses the known-working Step183 EGL pbuffer path. Unlike Step186, it continues to the next GLES ordinal after a missing export, so one missing ordinal cannot hide later results. GLES is loaded with RLibrary and its nine export ordinals are resolved individually; no GLES function is called. SHA256: $hash"
           if ($LASTEXITCODE -ne 0) { throw "GitHub release publication failed" }
       - name: Publish SIS and build logs as workflow artifact
         if: always()

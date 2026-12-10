@@ -336,7 +336,12 @@ static void DrawFpsOverlay(TUint16* pixels, TInt stride, TInt width,
     if (fps < 0) fps = 0;
     if (fps > 99) fps = 99;
     char text[5] = {'F','P','S',(char)('0'+fps/10),(char)('0'+fps%10)};
-    TInt x=4, y=4;
+    // Reserve a small opaque black panel so the diagnostic stays readable
+    // over both the stone backdrop and any future scene geometry.
+    for (TInt py=0; py<14 && py<height; ++py)
+        for (TInt px=0; px<44 && px<width; ++px)
+            pixels[py*stride+px]=0x0000;
+    TInt x=2, y=2;
     for (TInt n=0; n<5; ++n)
         {
         TUint16 bits=TinyGlyph(text[n]);
@@ -347,10 +352,10 @@ static void DrawFpsOverlay(TUint16* pixels, TInt stride, TInt width,
                     TInt px=x+gx*2, py=y+gy*2;
                     if (px+1<width && py+1<height)
                         {
-                        pixels[py*stride+px]=0x0000;
-                        pixels[py*stride+px+1]=0x0000;
-                        pixels[(py+1)*stride+px]=0x0000;
-                        pixels[(py+1)*stride+px+1]=0x0000;
+                        pixels[py*stride+px]=0x07E0;
+                        pixels[py*stride+px+1]=0x07E0;
+                        pixels[(py+1)*stride+px]=0x07E0;
+                        pixels[(py+1)*stride+px+1]=0x07E0;
                         }
                     }
         x+=8;

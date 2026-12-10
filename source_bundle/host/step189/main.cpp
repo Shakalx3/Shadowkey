@@ -307,9 +307,60 @@ static TBool FacesShareEdge(const TModelFace& a, const TModelFace& b,
     return (matches >= 2);
     }
 
+
+static TUint16 TinyGlyph(char c)
+    {
+    switch (c)
+        {
+        case 'F': return 0x79E4;
+        case 'P': return 0x7BE4;
+        case 'S': return 0x79CF;
+        case '0': return 0x7B6F;
+        case '1': return 0x2C97;
+        case '2': return 0x73E7;
+        case '3': return 0x73CF;
+        case '4': return 0x5BE9;
+        case '5': return 0x7DCF; 
+        case '6': return 0x79EF;
+        case '7': return 0x7249;
+        case '8': return 0x7DEF;
+        case '9': return 0x7DE7;
+        default: return 0;
+        }
+    }
+
+static void DrawFpsOverlay(TUint16* pixels, TInt stride, TInt width,
+                           TInt height, TInt fps)
+    {
+    if (!pixels || width < 48 || height < 16) return;
+    if (fps < 0) fps = 0;
+    if (fps > 99) fps = 99;
+    char text[5] = {'F','P','S',(char)('0'+fps/10),(char)('0'+fps%10)};
+    TInt x=4, y=4;
+    for (TInt n=0; n<5; ++n)
+        {
+        TUint16 bits=TinyGlyph(text[n]);
+        for (TInt gy=0; gy<5; ++gy)
+            for (TInt gx=0; gx<3; ++gx)
+                if (bits & (1 << (14-(gy*3+gx))))
+                    {
+                    TInt px=x+gx*2, py=y+gy*2;
+                    if (px+1<width && py+1<height)
+                        {
+                        pixels[py*stride+px]=0x0000;
+                        pixels[py*stride+px+1]=0x0000;
+                        pixels[(py+1)*stride+px]=0x0000;
+                        pixels[(py+1)*stride+px+1]=0x0000;
+                        }
+                    }
+        x+=8;
+        }
+    }
+
 static void DrawTexturedModel(CFbsBitmap& aBitmap, const TModelData& aModel,
                                TInt aWidth, TInt aHeight,
-                               TReal aSinYaw, TReal aCosYaw, TReal aAnimationPosition)
+                               TReal aSinYaw, TReal aCosYaw, TReal aAnimationPosition,
+                               TInt aFps)
     {
     if (aModel.vertexCount <= 0 || aModel.vertexCount > 2048 ||
         aModel.faceCount <= 0 || aModel.faceCount > 8192 ||
@@ -448,25 +499,18 @@ static void DrawTexturedModel(CFbsBitmap& aBitmap, const TModelData& aModel,
             rowW1+=w1dy;
             }
         }
+    DrawFpsOverlay(pixels,stride,aWidth,aHeight,aFps);
     aBitmap.UnlockHeap(ETrue);
     User::Free(depth);
     User::Free(projected);
     }
 
 static void DrawCurrentFrame(RWindow& aWindow, CWindowGc& aGc,
-                             const TRect& aRect, CFbsBitmap& aBitmap,
-                             TInt aFps)
+                             const TRect& aRect, CFbsBitmap& aBitmap)
     {
     aWindow.BeginRedraw(aRect);
     aGc.Activate(aWindow);
     aGc.BitBlt(TPoint(0,0), &aBitmap);
-    TBuf<16> fpsText;
-    _LIT(KFpsFormat, "%d FPS");
-    fpsText.Format(KFpsFormat, aFps);
-    aGc.SetPenColor(TRgb(0,0,0));
-    aGc.DrawText(fpsText, TPoint(5,19));
-    aGc.SetPenColor(TRgb(120,255,120));
-    aGc.DrawText(fpsText, TPoint(4,18));
     aGc.Deactivate();
     aWindow.EndRedraw();
     }
@@ -523,7 +567,7 @@ static TInt RunViewer()
                         {
                         DrawTexturedModel(frame, KModels[0],
                                           size.iWidth, size.iHeight,
-                                          sinYaw, cosYaw, animationPosition);
+                                          sinYaw, cosYaw, animationPosition, 0);
                         window.Invalidate(full);
                         session.Flush();
                         }
@@ -564,7 +608,7 @@ static TInt RunViewer()
                                     fpsFrames = 0;
                                     fpsWindowStart = fpsNow;
                                     }
-                                DrawCurrentFrame(window, gc, redraw, frame, displayedFps);
+                                DrawCurrentFrame(window, gc, redraw, frame);
                                 session.Flush();
                                 session.RedrawReady(&redrawStatus);
                                 }
@@ -598,12 +642,12 @@ static TInt RunViewer()
                                     }
                                 // Half a source frame per rendered update gives
                                 // one interpolated midpoint between each original pose.
-                                animationPosition += 0.99; // 39.6 source frames/s at 40 updates/s; retain interpolation
+                                animationPosition += 0.9; // restore Step195 playback rate while isolating the FPS HUD
                                 if (animationPosition >= Max(1, KModels[0].animationFrameCount))
                                     animationPosition -= Max(1, KModels[0].animationFrameCount);
                                 DrawTexturedModel(frame, KModels[0],
                                                   size.iWidth, size.iHeight,
-                                                  sinYaw, cosYaw, animationPosition);
+                                                  sinYaw, cosYaw, animationPosition, displayedFps);
                                 window.Invalidate(full);
                                 session.Flush();
                                 timer.After(timerStatus, 25000);

@@ -602,3 +602,12 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - First Step187 workflow run `48479051756` reached ARMv5 compilation but failed because `app.cc` includes `window_server.h` and that header had not been copied into the new Step187 source directory. The failure occurred at compile time; no E32 or SIS was produced.
 - Added `source_bundle/host/step187/window_server.h` with the Step187-specific include guard and `GuiWindowServerMain()` declaration. The correction was committed directly to `main` as `7038ab1648072231273a7124a42f12cc1a33611a`. This path is covered by the workflow push filter, so a fresh CI run should start automatically.
 - The first CI failure and this correction are recorded here. SIS packaging and device test remain pending; do not install or distribute an unverified artifact.
+
+
+### Step187 physical-device result
+
+- User installed Step187 and tested it on the Nokia N95 RM-320. It reaches displayed stage `10`, then the four remaining lookups display errors `92`, `93`, `94` and `95` in sequence.
+- With the Step187 mapping, these are lookup failures for ordinals 194, 243, 449 and 556 respectively. The important result is that Step187 successfully continues after each failed lookup instead of stopping at the first one; the continuation logic is working as intended.
+- Ordinals 117, 118, 142, 146 and 162 resolve successfully; the four later candidate ordinals do not resolve through `RLibrary::Lookup` on this device. This does not yet prove that the corresponding GLES functions are absent under all names or in all library variants; it only proves these ordinal lookups fail.
+- Step187 did not call GLES functions and did not attempt rendering. No GPU acceleration conclusion can be drawn from this test.
+- Next investigation: verify the device's actual `libgles_cm.dll` export table / ABI and identify the correct entry points for the next GLES test. Do not blindly call the failed addresses or add static imports. Preserve the known-good Step183/Step187 EGL startup path.

@@ -49,7 +49,9 @@ static void ProjectModel(const TModelData& aModel,
                          const TModelVertex* aVerticesB, TReal aBlend,
                          TProjectedPoint* aOut,
                          TReal aCX, TReal aCY, TReal aCZ, TReal aScale,
-                         TInt aWidth, TInt aHeight, TReal aSinYaw, TReal aCosYaw)
+                         TInt aWidth, TInt aHeight, TReal aSinYaw, TReal aCosYaw,
+                         TReal aCameraX, TReal aCameraY, TReal aCameraZ,
+                         TReal aCameraPitch)
     {
     const TReal focal = (aWidth < aHeight ? aWidth : aHeight) * 1.05;
     for (TInt i = 0; i < aModel.vertexCount; ++i)
@@ -65,14 +67,17 @@ static void ProjectModel(const TModelData& aModel,
         TReal x = (sourceX / 256.0 - aCX) * aScale;
         TReal y = (sourceY / 256.0 - aCY) * aScale;
         TReal z = (sourceZ / 256.0 - aCZ) * aScale;
-        // Rotate the model around its vertical axis before applying the camera angle.
-        TReal modelX = x * aCosYaw + z * aSinYaw;
-        TReal modelZ = -x * aSinYaw + z * aCosYaw;
-        TReal rx = modelX * 0.8660254 + modelZ * 0.5;
-        TReal rz = -modelX * 0.5 + modelZ * 0.8660254;
-        TReal ry = y * 0.9063078 - rz * 0.4226183;
-        TReal rz2 = y * 0.4226183 + rz * 0.9063078;
-        TReal depth = rz2 + 3.6;
+        // Transform the fixed world-space NPC into the first-person camera.
+        TReal dx = x - aCameraX;
+        TReal dy = y - aCameraY;
+        TReal dz = z + 4.0 - aCameraZ;
+        TReal rx = dx * aCosYaw - dz * aSinYaw;
+        TReal rz = dx * aSinYaw + dz * aCosYaw;
+        TReal cp = 1.0;
+        TReal sp = aCameraPitch;
+        TReal ry = dy * cp - rz * sp;
+        TReal rz2 = dy * sp + rz * cp;
+        TReal depth = rz2;
         if (depth < 0.7) depth = 0.7;
         TReal f = focal / depth;
         aOut[i].iPoint = TPoint(aWidth / 2 + (TInt)(rx * f),
@@ -416,7 +421,10 @@ static void DrawStatsOverlay(TUint16* pixels, TInt stride, TInt width,
 static void DrawTexturedModel(CFbsBitmap& aBitmap, const TModelData& aModel,
                                TInt aWidth, TInt aHeight,
                                TReal aSinYaw, TReal aCosYaw, TReal aAnimationPosition,
-                               TInt aFps, TInt aCpuPercent, TInt aMemoryKb, TProjectedPoint* projected, TUint16* depth)
+                               TInt aFps, TInt aCpuPercent, TInt aMemoryKb,
+                               TReal aCameraX, TReal aCameraY, TReal aCameraZ,
+                               TReal aCameraPitch,
+                               TProjectedPoint* projected, TUint16* depth)
     {
     if (aModel.vertexCount <= 0 || aModel.vertexCount > 2048 ||
         aModel.faceCount <= 0 || aModel.faceCount > 8192 ||
@@ -443,7 +451,8 @@ static void DrawTexturedModel(CFbsBitmap& aBitmap, const TModelData& aModel,
     // Interpolate model-space vertices before projection. This inserts smooth
     // in-between poses without changing the source animation's playback speed.
     ProjectModel(aModel,poseA,poseB,blend,projected,cx,cy,cz,scale,
-                 aWidth,aHeight,aSinYaw,aCosYaw);
+                 aWidth,aHeight,aSinYaw,aCosYaw,
+                 aCameraX,aCameraY,aCameraZ,aCameraPitch);
     aBitmap.LockHeap(ETrue);
     TUint16* pixels=reinterpret_cast<TUint16*>(aBitmap.DataAddress());
     if (!pixels)
@@ -611,13 +620,15 @@ static TInt RunViewer()
 
                     TBool running = ETrue;
                     const TRect full(0,0,size.iWidth,size.iHeight);
-                    // Begin at a useful three-quarter angle; advance smoothly
-                    // around the vertical axis at roughly one full turn per 20 s.
-                    TReal sinYaw = 0.3428978;
-                    TReal cosYaw = 0.9393727;
-                    const TReal stepSin = 0.017451;
-                    const TReal stepCos = 0.999848;
-                    TInt rotationFrames = 0;
+                    // First-person camera. D-pad up/down moves, left/right turns.
+                    TReal cameraYaw = 0.0;
+                    TReal sinYaw = 0.0;
+                    TReal cosYaw = 1.0;
+                    TReal cameraX = 0.0;
+                    TReal cameraY = -0.15;
+                    TReal cameraZ = 0.0;
+                    TReal cameraPitch = 0.0;
+                    TInt interactionPulse = 0;
                     TReal animationPosition = 0.0;
 
                     // The goblin is placed inside a procedural stone room. The room is rendered into the same framebuffer first.
@@ -640,6 +651,7 @@ static TInt RunViewer()
                         DrawTexturedModel(frame, KModels[0],
                                           size.iWidth, size.iHeight,
                                           sinYaw, cosYaw, animationPosition, 0, 0, 0,
+                                          cameraX,cameraY,cameraZ,cameraPitch,
                                           projected, depth);
                         window.Invalidate(full);
                         session.Flush();
@@ -694,27 +706,46 @@ static TInt RunViewer()
                                 session.GetEvent(event);
                                 if (event.Type() == EEventKey)
                                     {
-                                    // Any key closes the diagnostic viewer.
-                                    running = EFalse;
+                                    const TKeyEvent* key = event.Key();
+                                    if (key)
+                                        {
+                                        switch (key->iCode)
+                                            {
+                                            case EKeyUpArrow:
+                                                cameraX += sinYaw * 0.22;
+                                                cameraZ += cosYaw * 0.22;
+                                                break;
+                                            case EKeyDownArrow:
+                                                cameraX -= sinYaw * 0.22;
+                                                cameraZ -= cosYaw * 0.22;
+                                                break;
+                                            case EKeyLeftArrow:
+                                                cameraYaw -= 0.12;
+                                                break;
+                                            case EKeyRightArrow:
+                                                cameraYaw += 0.12;
+                                                break;
+                                            case EKeyEnter:
+                                            case EKeyDevice3:
+                                                interactionPulse = 20;
+                                                break;
+                                            case EKeyEscape:
+                                            case EKeyBackspace:
+                                                running = EFalse;
+                                                break;
+                                            default:
+                                                break;
+                                            }
+                                        }
                                     }
                                 session.EventReady(&eventStatus);
                                 }
 
                             if (timerStatus != KRequestPending)
                                 {
-                                // Incremental rotation avoids expensive trig calls
-                                // on the N95; renormalize periodically to limit drift.
-                                TReal nextSin = sinYaw*stepCos + cosYaw*stepSin;
-                                TReal nextCos = cosYaw*stepCos - sinYaw*stepSin;
-                                sinYaw = nextSin;
-                                cosYaw = nextCos;
-                                if ((++rotationFrames & 127) == 0)
-                                    {
-                                    TReal norm2 = sinYaw*sinYaw + cosYaw*cosYaw;
-                                    TReal correction = 0.5*(3.0-norm2);
-                                    sinYaw *= correction;
-                                    cosYaw *= correction;
-                                    }
+                                // Update camera direction only when the player turns.
+                                Math::Sin(sinYaw,cameraYaw);
+                                Math::Cos(cosYaw,cameraYaw);
                                 // Half a source frame per rendered update gives
                                 // one interpolated midpoint between each original pose.
                                 animationPosition += 0.9; // restore Step195 playback rate while isolating the FPS HUD
@@ -727,6 +758,7 @@ static TInt RunViewer()
                                                   size.iWidth, size.iHeight,
                                                   sinYaw, cosYaw, animationPosition,
                                                   displayedFps, displayedCpu, displayedMemoryKb,
+                                                  cameraX,cameraY,cameraZ,cameraPitch,
                                                   projected, depth);
                                 renderEnd.UniversalTime();
                                 TInt64 renderUs=renderEnd.Int64()-renderStart.Int64();

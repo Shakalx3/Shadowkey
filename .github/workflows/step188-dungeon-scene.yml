@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - ".github/workflows/step188-native-3d-viewer.yml"
+      - ".github/workflows/step188-dungeon-scene.yml"
       - "source_bundle/host/step188/**"
       - "tools/export_native_viewer_mesh.py"
       - "tools/forensic_model_record_layout.py"

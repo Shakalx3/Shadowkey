@@ -815,3 +815,16 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - Corrected the local buffer declaration to `TUint16*`. No renderer algorithm or quantization constants changed.
 - Fix commit: `cea2665279ef836f4b539611ec7e0c865e5a54e1`.
 - New ARMv5/SIS workflow run and release asset: pending verification. The installer is not ready until both jobs succeed and the release asset is confirmed.
+
+
+## Step201 — fixed-point rasterizer and runtime diagnostics (2026-12-10)
+- User reported Step200 launches but performance regressed slightly to approximately 5–6 FPS.
+- Began an experimental fixed-point rasterization pass while retaining Step200 as the rollback baseline.
+- Replaced the triangle inner-loop barycentric, depth, and UV stepping with integer Q16.16 incremental arithmetic. Removed per-pixel floating-point reciprocal/division by switching this experimental pass to affine screen-space UV interpolation. This can introduce some texture perspective distortion, which must be checked on the device.
+- Kept vertex projection and pose interpolation floating-point for now; this isolates the highest-frequency pixel loop rather than converting every subsystem at once.
+- Added a compact on-screen diagnostic panel:
+  - FPS: Window Server redraw/presentation rate.
+  - CPU: approximate percentage of the 25 ms render/update budget spent rendering; this is viewer render-thread occupancy, not whole-device CPU utilization.
+  - MEM: total allocated bytes on the application's default heap, in MiB (not total system RAM).
+- The memory figure is sampled with User::AllocSize; it reports allocated application heap bytes, not free memory or system-wide RAM.
+- Build and device validation pending. Compare FPS, texture mapping, depth stability, and goblin silhouette against Step200 before accepting the optimization.

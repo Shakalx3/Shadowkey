@@ -749,3 +749,16 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - Because progression remains fractional (0.9), interpolation is retained rather than reverting to direct source-pose stepping. The 40 Hz timer, rotation speed, model, texture, and rasterizer are unchanged.
 - Source commit: `1031f5d5cd4a07fb4a999d37b0a028edebbd032e`; workflow trigger commit: `aa4ae3caf8e5db1167fb1a7f7cc7ea3707335708`.
 - Awaiting CI and verified SIS release; physical-device playback test pending.
+
+
+## 2026-12-10 — Step196: slightly faster goblin playback and rendered-FPS HUD
+
+- User tested Step195 and reported that playback speed is almost right; requested a small further increase and an FPS counter.
+- Increased animation progression from 0.9 to 0.99 source frames per 40 Hz update (nominally 39.6 source frames/s, 10% faster than Step195). Fractional progression and vertex interpolation remain enabled.
+- Added a compact green FPS label in the upper-left corner. The counter increments on actual Window Server redraw/presentation events and calculates frames per second over an approximately one-second window; it does not report the timer's requested 40 Hz as if that were measured performance.
+- FPS is a diagnostic display only; no renderer, mesh, UV, texture, depth-buffer, or GLES changes were made. Step190 remains quarantined.
+- Updated the SIS release tag, release title, published SIS filename, and workflow artifact name to identify this build as Step196. Internal source directory and executable/resource names remain Step189 for compatibility; the published installer filename and release are Step196.
+- Source commit: `fc27ff04fe1d502fb892ae32f7ec15c515065171`.
+- Workflow naming commit: `747836526366d3651398647bd51f5d79d04df5a1`.
+- ARMv5 compile, SIS packaging, release publication, and physical-device FPS/playback validation: pending.
+- Next: verify both CI jobs and the exact Step196 release asset before sending the installer for Nokia N95 testing.

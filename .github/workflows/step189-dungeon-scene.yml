@@ -1,4 +1,4 @@
-name: Shadowkey Step201 fixed-point renderer and runtime statistics
+name: Shadowkey Crypt3 first-person explorer with static props
 # Step195: 40 Hz sampling and 36 source animation frames per second
 
 on:
@@ -145,7 +145,7 @@ jobs:
         shell: pwsh
         run: |
           @(
-            '#{"Shadowkey 3D Viewer"},(0xE000BF08),1,0,0,TYPE=SA'
+            '#{"Shadowkey Crypt3 Explorer"},(0xE000BF08),1,0,0,TYPE=SA'
             '[0x102032BE], 0, 0, 0, {"S60 3rd Edition FP1"}'
             '%{"OpenAI"}'
             ':"OpenAI"'
@@ -168,7 +168,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = "shadowkey-crypt3-firstperson-sis-$env:GITHUB_RUN_ID"
-          $versionedSis = "stage/ShadowkeyStep201-$env:GITHUB_RUN_ID.sis"
+          $versionedSis = "stage/ShadowkeyCrypt3-$env:GITHUB_RUN_ID.sis"
           $hash = (Get-FileHash $versionedSis -Algorithm SHA256).Hash
           gh release create $tag $versionedSis --repo $env:GITHUB_REPOSITORY --title "Shadowkey Crypt3 first-person explorer SIS" --notes "Install on Nokia N95 / S60 3rd Edition FP1. First-person exploration of Crypt3 using its original walkability grid, collision and untextured raycast walls. Flat-color floor/ceiling; no floor or ceiling textures. SHA256: $hash"
           if ($LASTEXITCODE -ne 0) { throw "GitHub release publication failed" }
@@ -179,7 +179,7 @@ jobs:
         with:
           name: shadowkey-crypt3-firstperson
           path: |
-            stage/ShadowkeyStep201-*.sis
+            stage/ShadowkeyCrypt3-*.sis
             stage/ShadowkeyStep189Scene.exe
             stage/ShadowkeyStep189Scene.pkg
             stage/epocrc.log

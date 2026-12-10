@@ -75,7 +75,8 @@ def main() -> None:
         out.write("static const TInt KWallTextureWidth = 64;\n")
         out.write("static const TInt KWallTextureHeight = 64;\n\n")
         write_array(out, "TUint8", "KLevelWalkable", walkable, 32)
-        write_array(out, "TUint16", "KWallTexture", texture, 16)
+        if texture:
+            write_array(out, "TUint16", "KWallTexture", texture, 16)
         out.write("#endif\n")
     print(f"Exported {sum(walkable)} walkable cells from 128x128 {zone_name} grid")
     print(f"Exported {len(texture)} RGB565 texels from {zone_name} texture atlas" if texture else "Texture export skipped (--no-texture)")

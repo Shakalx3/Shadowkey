@@ -709,3 +709,14 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - Build workflow, ARMv5 E32/SIS result, and release asset: pending verification. No installer is ready until the workflow and release asset are confirmed.
 - Physical N95 test: pending. First compare texture seams, transparency, silhouette, animation, and responsiveness against Step189. Do not claim a measured FPS gain until the user tests it on-device.
 - Next: verify CI. If successful, publish a versioned Step191 SIS and test it on the N95; then decide whether to reuse projected/depth buffers or move to fixed-point scanline interpolation.
+
+
+## 2026-12-10 — Step192 interpolated goblin animation poses
+
+- User reported that Step191 made rotation visibly smoother, while the goblin's source animation still looked stepped. User approved adding intermediate animation poses.
+- Implemented linear interpolation of corresponding model-space XYZ vertices between adjacent embedded geometry frames. The model retains the same topology, face indices, UVs, texture, and source animation data.
+- Animation playback now advances by 0.5 source frames per rendered update (the previous code advanced by one source frame every other update). This preserves the prior average source-frame playback rate while rendering one interpolated midpoint between each original pair of poses.
+- Interpolation is applied before projection, so the existing perspective projection and software triangle rasterizer remain unchanged. No additional mesh topology or source animation frames are fabricated.
+- Main source commit: `31848dfb1ebc0b504cf1b37b5649558a4cd675dc`. Workflow trigger comment commit: `45cd741dbafaec0b79610d5c03e77b313e83e8a3`.
+- ARMv5/SIS workflow and physical-device validation are not yet confirmed. Do not distribute or test a new SIS until the workflow reports success and the release asset is verified.
+- Visual validation should check limbs/torso for linear-blend distortion, texture stability, and animation cadence. If linear interpolation causes rubbery motion, next option is eased interpolation or per-joint/skinned animation only if the model format exposes the required structure.

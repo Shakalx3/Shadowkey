@@ -927,3 +927,22 @@ After that, proceed incrementally with scene loading, camera controls, and playe
   - Windows S60 FP1 SIS packaging: still in progress at this checkpoint.
 - The current renderer is a first-person raycaster using Crypt3's original walkability mask, flat-color wall columns, flat ceiling/floor fills, D-pad movement/turning, collision and distance fog.
 - The extracted prop meshes are not yet drawn by this raycaster. Do not treat the current E32 build as the complete requested test scene until the prop rendering pass is integrated.
+
+
+## 2026-12-10 — Static Crypt3 prop rendering pass
+
+- Added the generated crypt3_prop_data.h to the native scene build via matching local C++ data structures.
+- Added first-pass static prop projection and flat-color triangle rasterization:
+  - original model geometry is transformed by the entity placement coordinates;
+  - camera-space projection uses the same first-person direction as the grid raycaster;
+  - static objects are culled beyond 9 map units and behind the camera;
+  - raycaster wall distance is retained per screen column so props behind walls are rejected;
+  - props are sorted far-to-near to reduce overlap artifacts.
+- This pass deliberately does not sample prop textures. It keeps the scene lightweight and avoids adding the texture mapper's CPU cost while the N95 frame rate is being established.
+- The model/placement exporter supplies 7 meshes and 20 placements. Confirmed model families: barrel, closed chest, brazier, urn, iron maiden, crate, and the aletap object (its exact in-game identity is not inferred from the filename).
+- Fixed SIS publication naming: the workflow now hashes and publishes the actual ShadowkeyCrypt3-<run>.sis filename. The prior run 48503802779 compiled and created the SIS, but release publication failed because the workflow looked for a stale ShadowkeyStep201-... filename.
+- Source commits:
+  - prop rendering: 2dac5c121f22276b03b56266efa301ff51a0cd28
+  - SIS filename / workflow title fix: 75952622e3f2a0f20a1bbce7f3aa1710df51ceb9
+- New ARMv5 build workflow run: 48504757342; status pending at checkpoint.
+- Caveat: entity yaw convention and exact placement-axis/origin calibration remain provisional. Device-side visual verification is required; this build is a test of the rendering path, not a claim that every object will already align perfectly with the original level.

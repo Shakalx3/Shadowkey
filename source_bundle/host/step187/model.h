@@ -1,5 +1,5 @@
-#ifndef SHADOWKEY_STEP186_MODEL_H_
-#define SHADOWKEY_STEP186_MODEL_H_
+#ifndef SHADOWKEY_STEP187_MODEL_H_
+#define SHADOWKEY_STEP187_MODEL_H_
 namespace shadowkey_gui {
 struct Rect { int x, y, width, height; };
 struct Layout { Rect up, down, left, right, center, exit; int width; int height; };

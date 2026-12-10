@@ -511,3 +511,24 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - Published asset SHA-256: `6aaea93487b5fc826dd9a037f98af9c829ca9d65da9521485d1cf81788d02ebc`.
 - Release metadata confirms the exact asset is uploaded; workflow jobs and all packaging/publication steps are complete.
 - Device test is now required. Install on Nokia N95 / S60 3rd Edition FP1. Press the center key once per stage: first display/init/config, second window surface, third context, fourth make-current. Report the last indicator color or the press that causes a crash. This build does not yet attempt GLES drawing.
+
+
+
+## 2026-12-10 — Step183 physical-device result: EGL pbuffer context confirmed
+
+- User tested Step183 on the Nokia N95 RM-320 and reported that the center indicator reached **purple** after the four staged center-key presses.
+- Step183 stage mapping: green = display/init/config; yellow = 128×128 pbuffer created; blue = EGL context created; purple = `eglMakeCurrent` succeeded.
+- This confirms on the physical device that `eglCreatePbufferSurface`, `eglCreateContext` and `eglMakeCurrent` all complete successfully on the pbuffer path. It does not confirm the native `RWindow` surface path and does not yet prove GLES drawing or hardware acceleration.
+
+## 2026-12-10 — Step184 GLES 1.1 triangle/readback test built and published
+
+- Added `source_bundle/host/step184/` and workflow `.github/workflows/step184-gles-triangle.yml`.
+- Step184 retains the Step183 staged pbuffer EGL setup. On the fifth center-key press it calls GLES 1.1: sets a 128×128 viewport, clears the pbuffer blue, submits a white triangle using the vertex-array API, finishes rendering, then reads the center pixel with `glReadPixels`.
+- The test reports success only if `glGetError` returns `GL_NO_ERROR` and the read-back center pixel contains the expected bright triangle color. Green-turquoise center indicator = readback check passed; salmon/red = GLES operation or pixel check failed. A crash is also a diagnostic result and must be reported separately.
+- Added import-proxy entries for `glClear`, `glClearColor`, `glDrawArrays`, `glFinish`, `glGetError`, `glReadPixels`, `glViewport`, `glEnableClientState` and `glVertexPointer` in the combined `libgles_cm.dll` import.
+- GitHub Actions run `48474902217` completed successfully. Both `build-e32` and `package-sis` jobs succeeded; ARMv5 E32 validation passed with UID3 `0xE000BF03`.
+- Published release: https://github.com/Shakalx3/Shadowkey/releases/tag/shadowkey-step184-sis-48474902217
+- Verified SIS asset: `ShadowkeyStep184GLESTriangle-48474902217.sis`, 27,920 bytes, state `uploaded`.
+- Direct download: https://github.com/Shakalx3/Shadowkey/releases/download/shadowkey-step184-sis-48474902217/ShadowkeyStep184GLESTriangle-48474902217.sis
+- SHA-256: `891ccba0d49721f7d39a6510ae01d9636e7c4ea22a6ea76822fbf39a7103aed1`; matches the packaging job log and GitHub release asset digest.
+- Physical-device test pending. This is a pbuffer/off-screen GLES test; even a successful result proves GLES rendering/readback works, not yet that the native display surface is solved or that the GPU rather than a software fallback performed the rendering.

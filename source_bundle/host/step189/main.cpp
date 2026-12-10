@@ -175,8 +175,8 @@ static void DrawCrypt3Props(TUint16* pixels, TInt width, TInt height,
             {
             const TModelVertex& src=model.vertices[v];
             TReal lx=src.x/256.0, ly=src.y/256.0, lz=src.z/256.0;
-            TReal rx=lx*cs-ly*sn;
-            TReal ry=lx*sn+ly*cs;
+            TReal rx=lx*cs-lz*sn;
+            TReal ry=lx*sn+lz*cs;
             TReal vx=(p.x+rx)-posX, vy=(p.y+ry)-posY;
             TReal depth=vx*dirX+vy*dirY;
             if (depth<0.18) depth=0.18;
@@ -184,7 +184,7 @@ static void DrawCrypt3Props(TUint16* pixels, TInt width, TInt height,
             projected[v].depth=depth;
             projected[v].invDepth=1.0/depth;
             projected[v].x=width*0.5+lateral*KPropFocal/depth;
-            projected[v].y=height*0.5-(lz+p.z-1.35)*KPropFocal/depth;
+            projected[v].y=height*0.5-(ly+p.z-1.35)*KPropFocal/depth;
             }
         for (TInt f=0;f<model.faceCount;++f)
             {
@@ -195,6 +195,9 @@ static void DrawCrypt3Props(TUint16* pixels, TInt width, TInt height,
             const TPropVertex2D& b=projected[face.b];
             const TPropVertex2D& c=projected[face.c];
             if (a.depth>KPropFarClip && b.depth>KPropFarClip && c.depth>KPropFarClip) continue;
+            // Avoid exploding projected bounds when a prop triangle crosses the camera plane.
+            // A proper near-plane polygon clip can replace this conservative rejection later.
+            if (a.depth<0.28 || b.depth<0.28 || c.depth<0.28) continue;
             DrawPropTriangle(pixels,stride,width,height,wallDepth,model,a,b,c,face.u0,face.v0,face.u1,face.v1,face.u2,face.v2);
             }
         }
@@ -285,7 +288,7 @@ static TInt RunViewer()
                                     if (key==EKeyEscape || key==EKeyBackspace) running=EFalse;
                                     else if (key==EKeyLeftArrow || key==EKeyRightArrow)
                                         {
-                                        TReal s=(key==EKeyLeftArrow)?KTurnSin:-KTurnSin;
+                                        TReal s=(key==EKeyLeftArrow)?-KTurnSin:KTurnSin;
                                         TReal ndx=dirX*KTurnCos-dirY*s;
                                         TReal ndy=dirX*s+dirY*KTurnCos;
                                         dirX=ndx; dirY=ndy;

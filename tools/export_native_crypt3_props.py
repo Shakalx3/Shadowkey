@@ -73,7 +73,7 @@ def read_model(data: bytes, idx_data: bytes, slot: int):
 
 
 def cstr(data: bytes) -> str:
-    return data.split(b"\\0", 1)[0].decode("ascii", "replace").replace("\\xcc", "")
+    return data.split(bytes([0]), 1)[0].decode("ascii", "replace")
 
 
 def parse_models(path: Path):

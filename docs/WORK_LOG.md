@@ -632,3 +632,16 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - Commits: main scene source `f947eb8db6b9bc6e1ebb844fff47751d7e8fddbd`; CMake `c79cd3dd7838c596d651e2fe221b12e8c4be0918`; workflow `510317e9bc1ea0ac0f0a02f6857618387c21b7b0`; workflow trigger correction `366df0c23ee726e68b2baa6aa1758ff7b78aef7d`; registration resource `c8b3d01f02b175008f33003d7cb139059a4abded`.
 - GitHub Actions run `48480626668`: https://github.com/Shakalx3/Shadowkey/actions/runs/48480626668. At log time the ARMv5 build job was still in progress; no E32 or SIS success is claimed yet.
 - Next: verify compilation, SIS packaging, and release asset. Only then send the installer for physical N95 testing. The device test must confirm that the room and goblin both appear and that animation remains usable.
+
+
+### Step188 first CI attempt and corrected rebuild
+
+- First run `48480626668` compiled and validated the ARMv5 E32 successfully, but SIS packaging failed because the workflow started before the Step188 registration resource had been committed. The log shows `ShadowkeyStep188Scene_reg.rss: No such file or directory`; this was a commit-order issue, not a C++ or E32 compile error.
+- Added the missing Step188 registration resource with UID3 `0xE000BF07` in commit `c8b3d01f02b175008f33003d7cb139059a4abded`. The source/workflow trigger then ran again.
+- Corrected run `48480630759` completed successfully: both `build-e32` and `package-sis` passed, including ARMv5 E32 validation, registration-resource compilation, SIS creation and publication.
+- Verified release: https://github.com/Shakalx3/Shadowkey/releases/tag/shadowkey-step188-sis-48480630759
+- Verified installer: `ShadowkeyStep188Scene-48480630759.sis` (87,252 bytes; release state `uploaded`).
+- Direct download: https://github.com/Shakalx3/Shadowkey/releases/download/shadowkey-step188-sis-48480630759/ShadowkeyStep188Scene-48480630759.sis
+- SHA-256: `92fd484ad5c4474517fc7e789d00907bec1b8d2f16343e6f911c26f1e5be49c3`.
+- Build and publication are verified. Physical Nokia N95 scene appearance, frame rate, and animation are still **untested**.
+- Next: install this SIS on the RM-320 and confirm whether the goblin appears inside the room, whether the floor/walls are visible, and whether the scene remains responsive.

@@ -697,3 +697,15 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - Highest-risk area is the unverified RLibrary::Lookup ordinal-to-function mapping and associated function-pointer ABI. A non-null lookup does not prove that the address is the named GLES function; invoking a mismatched entry can corrupt execution or hang the device. Pbuffer allocation/readback size and EGL teardown are additional areas to audit, but are not established causes.
 - Preserve Step183/Step187 as the last known-good EGL/library diagnostic baselines and Step189 as the known GDI/software-renderer scene baseline. Do not modify those baselines.
 - Next: audit the exact N95 RM-320 GLES export table/API definitions; isolate any future GLES call behind one verified function and a bounded diagnostic checkpoint. Until then continue from the software renderer and optimize it independently.
+
+
+## 2026-12-10 — Step191 software rasterizer incremental interpolation
+
+- User confirmed the handset recovered after removing Step190 and chose to continue with the CPU/software renderer. Step190 remains quarantined; no further GLES test is planned in this iteration.
+- Started Step191 from the Step189 GDI/software-renderer source, preserving the validated goblin mesh, embedded animation poses, UVs, texture decoder, and scene backdrop.
+- Reworked the textured-triangle inner loop to calculate barycentric coordinates at the first pixel center and advance them incrementally across each scanline. This removes repeated per-pixel cross products and barycentric divisions. Reciprocal depth and perspective-correct `u/z` and `v/z` are also stepped incrementally; one reciprocal is shared by both UV coordinates for a covered pixel.
+- The change does not yet introduce fixed-point arithmetic, backface culling, reduced resolution, or buffer caching. Those remain separate follow-up optimizations so visual regressions can be isolated.
+- Source commits: initial rasterizer change `3339ec0b85409dc2afb928e2a6dd5a51dd4b15ba`; cleanup of unused gradient intermediates `fbd68fad6e90e7a6df208dbb3abcfbf9f24087fa`.
+- Build workflow, ARMv5 E32/SIS result, and release asset: pending verification. No installer is ready until the workflow and release asset are confirmed.
+- Physical N95 test: pending. First compare texture seams, transparency, silhouette, animation, and responsiveness against Step189. Do not claim a measured FPS gain until the user tests it on-device.
+- Next: verify CI. If successful, publish a versioned Step191 SIS and test it on the N95; then decide whether to reuse projected/depth buffers or move to fixed-point scanline interpolation.

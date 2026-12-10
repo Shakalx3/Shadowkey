@@ -33,6 +33,7 @@ def main() -> None:
     ap.add_argument("zone", type=pathlib.Path)
     ap.add_argument("output", type=pathlib.Path)
     ap.add_argument("--map", default="Crypt3", help="zone resource basename (default: Crypt3)")
+    ap.add_argument("--no-texture", action="store_true", help="export only walkability data; omit all texture pixels")
     args = ap.parse_args()
     root = args.zone
     zone_name = args.map
@@ -51,19 +52,19 @@ def main() -> None:
         field0 = struct.unpack_from("<H", zmp, 132 + i * 6)[0]
         walkable.append(1 if field0 == 0 else 0)
 
-    ztx = decode(root / f"{zone_name}.ztx")
-    palette = (root / f"{zone_name}.pal").read_bytes()
-    if len(ztx) != 1 + 768 * 384 or len(palette) != 768:
-        raise ValueError(f"unexpected {zone_name} texture or palette size")
-    source = ztx[1:]
-    # The first atlas strip is the stone-block wall material. It is a provisional
-    # crop; exact per-cell material/UV selection is still being reverse engineered.
     texture = []
-    for y in range(HEIGHT):
-        for x in range(WIDTH):
-            index = source[y * 768 + x]
-            r, g, b = palette[index * 3:index * 3 + 3]
-            texture.append(rgb565(r, g, b))
+    if not args.no_texture:
+        ztx = decode(root / f"{zone_name}.ztx")
+        palette = (root / f"{zone_name}.pal").read_bytes()
+        if len(ztx) != 1 + 768 * 384 or len(palette) != 768:
+            raise ValueError(f"unexpected {zone_name} texture or palette size")
+        source = ztx[1:]
+        # Provisional 64x64 wall atlas crop; omitted for lightweight flat-color mode.
+        for y in range(HEIGHT):
+            for x in range(WIDTH):
+                index = source[y * 768 + x]
+                r, g, b = palette[index * 3:index * 3 + 3]
+                texture.append(rgb565(r, g, b))
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open("w", encoding="ascii", newline="\n") as out:
@@ -77,7 +78,7 @@ def main() -> None:
         write_array(out, "TUint16", "KWallTexture", texture, 16)
         out.write("#endif\n")
     print(f"Exported {sum(walkable)} walkable cells from 128x128 {zone_name} grid")
-    print(f"Exported {len(texture)} RGB565 texels from {zone_name} texture atlas")
+    print(f"Exported {len(texture)} RGB565 texels from {zone_name} texture atlas" if texture else "Texture export skipped (--no-texture)")
     print("Starting position is fixed in the native viewer; movement collision uses field0 == 0.")
 
 if __name__ == "__main__":

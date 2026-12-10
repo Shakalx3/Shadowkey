@@ -740,3 +740,12 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - Initial timer delay adjusted from 66,666 us to 50,000 us.
 - Source commit: `f24b355dc9a64ffa930e9a7d3db736cab156d5db`; workflow trigger commit: `d6b1c8de45cfc7fd7b664786793cda37a181eeb8`.
 - Main risk: CPU software rasterizer may not sustain 40 Hz on N95; the shorter timer is a requested sampling target, not a measured frame-rate guarantee. Device test required.
+
+
+## 2026-12-10 — Step195 faster animation playback
+
+- User tested Step194: movement is smooth, but animation playback still feels slow.
+- Increased animation-position progression from 0.675 to 0.9 source frames per rendered update while retaining the 40 Hz update target. Nominal progression is now 36 source frames/s, 33.3% faster than Step194's 27 source frames/s.
+- Because progression remains fractional (0.9), interpolation is retained rather than reverting to direct source-pose stepping. The 40 Hz timer, rotation speed, model, texture, and rasterizer are unchanged.
+- Source commit: `1031f5d5cd4a07fb4a999d37b0a028edebbd032e`; workflow trigger commit: `aa4ae3caf8e5db1167fb1a7f7cc7ea3707335708`.
+- Awaiting CI and verified SIS release; physical-device playback test pending.

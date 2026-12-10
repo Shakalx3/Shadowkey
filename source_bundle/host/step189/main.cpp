@@ -452,9 +452,10 @@ static void DrawTexturedModel(CFbsBitmap& aBitmap, const TModelData& aModel,
         TInt minY=ClampInt(Min((TInt)y0,Min((TInt)y1,(TInt)y2)),0,aHeight-1);
         TInt maxY=ClampInt(Max((TInt)y0,Max((TInt)y1,(TInt)y2)),0,aHeight-1);
 
-        // Fixed-point rasterizer with perspective-correct UVs.
-        // Perspective division is performed once per 8-pixel span; UVs are
-        // linearly stepped inside each short span to keep ARMv5 cost low.
+        // Fixed-point affine rasterizer (Q16.16 barycentric weights).
+        // Keep the Step201 fast path: perspective correction is approximated
+        // per triangle using a centroid-derived UV scale, avoiding divisions
+        // in the pixel loop. This is a conservative fallback experiment.
         const TInt64 areaI=(TInt64)(x1-x0)*(y2-y0)-(TInt64)(y1-y0)*(x2-x0);
         if (areaI == 0) continue;
         const TInt64 q=65536;
@@ -474,49 +475,43 @@ static void DrawTexturedModel(CFbsBitmap& aBitmap, const TModelData& aModel,
         const TInt d0=(TInt)(p0.iInvDepth*20000.0);
         const TInt d1=(TInt)(p1.iInvDepth*20000.0);
         const TInt d2=(TInt)(p2.iInvDepth*20000.0);
-        const TInt64 dDx=((TInt64)w0dx*(d0-d2)+(TInt64)w1dx*(d1-d2));
+        const TInt dDx=(TInt)(((TInt64)w0dx*(d0-d2)+(TInt64)w1dx*(d1-d2))>>16);
+        // Perspective-correct UV at triangle centroid, used only to estimate
+        // a per-triangle correction factor; no per-pixel division.
+        TInt64 centroidDen=(TInt64)d0+d1+d2;
+        if (centroidDen<=0) centroidDen=1;
+        TInt64 centroidU=(((u0*d0+u1*d1+u2*d2)<<16)/centroidDen);
+        TInt64 centroidV=(((v0*d0+v1*d1+v2*d2)<<16)/centroidDen);
+        TInt64 affineU=((u0+u1+u2)<<16)/3;
+        TInt64 affineV=((v0+v1+v2)<<16)/3;
+        TInt64 correctionU=centroidU-affineU;
+        TInt64 correctionV=centroidV-affineV;
         for (TInt y=minY;y<=maxY;++y)
             {
             TInt w0=rowW0, w1=rowW1;
+            TInt64 uQ=(u0<<16)+(TInt64)w0*(u0-u2)+(TInt64)w1*(u1-u2)+correctionU;
+            TInt64 vQ=(v0<<16)+(TInt64)w0*(v0-v2)+(TInt64)w1*(v1-v2)+correctionV;
             TInt64 dQ=((TInt64)d2<<16)+(TInt64)w0*(d0-d2)+(TInt64)w1*(d1-d2);
             TInt index=y*stride+minX;
-            for (TInt blockX=minX;blockX<=maxX;blockX+=8)
+            for (TInt x=minX;x<=maxX;++x)
                 {
-                TInt count=Min(8,maxX-blockX+1);
-                TInt endW0=w0+w0dx*count;
-                TInt endW1=w1+w1dx*count;
-                TInt startW2=65536-w0-w1;
-                TInt endW2=65536-endW0-endW1;
-                TInt64 startDen=(TInt64)w0*d0+(TInt64)w1*d1+(TInt64)startW2*d2;
-                TInt64 endDen=(TInt64)endW0*d0+(TInt64)endW1*d1+(TInt64)endW2*d2;
-                if (startDen<=0) startDen=1;
-                if (endDen<=0) endDen=1;
-                TInt64 startU=(((TInt64)w0*u0*d0+(TInt64)w1*u1*d1+(TInt64)startW2*u2*d2)*65536)/startDen;
-                TInt64 startV=(((TInt64)w0*v0*d0+(TInt64)w1*v1*d1+(TInt64)startW2*v2*d2)*65536)/startDen;
-                TInt64 endU=(((TInt64)endW0*u0*d0+(TInt64)endW1*u1*d1+(TInt64)endW2*u2*d2)*65536)/endDen;
-                TInt64 endV=(((TInt64)endW0*v0*d0+(TInt64)endW1*v1*d1+(TInt64)endW2*v2*d2)*65536)/endDen;
-                TInt64 stepU=(endU-startU)/count;
-                TInt64 stepV=(endV-startV)/count;
-                TInt64 uq=startU, vq=startV;
-                for (TInt n=0;n<count;++n)
+                TInt w2=65536-w0-w1;
+                TInt depthKey=(TInt)(dQ>>16);
+                if (w0>=-66 && w1>=-66 && w2>=-66 && depthKey>depth[index])
                     {
-                    TInt w2=65536-w0-w1;
-                    TInt depthKey=(TInt)(dQ>>16);
-                    if (w0>=-66 && w1>=-66 && w2>=-66 && depthKey>depth[index])
+                    TInt tx=WrapTextureCoordinate((TInt)(uQ>>24),aModel.textureWidth);
+                    TInt ty=WrapTextureCoordinate((TInt)(vQ>>24),aModel.textureHeight);
+                    TUint16 texel=aModel.texture[ty*aModel.textureWidth+tx];
+                    if (texel!=0x0F0F)
                         {
-                        TInt tx=WrapTextureCoordinate((TInt)(uq>>24),aModel.textureWidth);
-                        TInt ty=WrapTextureCoordinate((TInt)(vq>>24),aModel.textureHeight);
-                        TUint16 texel=aModel.texture[ty*aModel.textureWidth+tx];
-                        if (texel!=0x0F0F)
-                            {
-                            pixels[index]=Convert444To565(texel);
-                            depth[index]=(TUint16)Min(depthKey,65535);
-                            }
+                        pixels[index]=Convert444To565(texel);
+                        depth[index]=(TUint16)Min(depthKey,65535);
                         }
-                    uq+=stepU; vq+=stepV;
-                    w0+=w0dx; w1+=w1dx; dQ+=dDx;
-                    ++index;
                     }
+                w0+=w0dx; w1+=w1dx; dQ+=((TInt64)dDx<<16);
+                uQ+=((TInt64)w0dx*(u0-u2)+(TInt64)w1dx*(u1-u2));
+                vQ+=((TInt64)w0dx*(v0-v2)+(TInt64)w1dx*(v1-v2));
+                ++index;
                 }
             rowW0+=w0dy; rowW1+=w1dy;
             }

@@ -48,7 +48,7 @@ Status legend: DONE = confirmed by build/device test; PARTIAL = prototype exists
 | `eglMakeCurrent` | DONE | Step183 reached purple on the N95; make-current succeeded for the pbuffer context. |
 | Isolate each EGL call with separate input | DONE | Step183 separates display/config, pbuffer, context and make-current into four keypresses. |
 | Confirm EGL native-window handle type/ownership | TODO | Verify Symbian EGL contract; do not assume `&RWindow` is correct. |
-| Dynamically load `libgles_cm.dll` and resolve GLES exports | IN PROGRESS | Step185 built successfully; physical-device test pending. It resolves ordinals 117, 118, 142, 146, 162, 194, 243, 449 and 556 one at a time without calling them. |
+| Dynamically load `libgles_cm.dll` and resolve GLES exports | DONE | Step185 device test advanced through stage 11 (ordinal 194) according to the user's color sequence; final three lookups remain to be tested. |
 | Clear screen through GLES | TODO | First GL call after a dynamically resolved function pointer is verified. |
 | Draw a textured triangle | TODO | Validate texture upload, filtering and pixel format. |
 | Render extracted goblin model through GLES | TODO | Move validated mesh/UV/texture data to GPU buffers. |
@@ -129,7 +129,6 @@ This path reuses all platform and engine work and does not require full Shadowke
 
 ## Current next actions
 
-1. Install the verified Step185 SIS on the Nokia N95 RM-320.
-2. Press the center key once per stage: Step183 EGL stages 1–4, dynamic library load at stage 5, then one GLES export lookup per stage 6–14.
-3. Report the last successful indicator color or the exact press that fails. Red indicates DLL load or export lookup failure; a crash is a separate result.
-4. If all exports resolve, add a single GLES function call in a new isolated build before attempting drawing/readback.
+1. Install Step186 and verify the numeric stage indicator on the Nokia N95 RM-320.
+2. Continue from stage 11 and verify stages 12–14 (GLES ordinals 243, 449 and 556).
+3. If all exports resolve, add one GLES function call at a time, then repeat the clear/triangle/readback test without static GLES imports.

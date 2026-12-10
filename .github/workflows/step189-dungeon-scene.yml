@@ -1,5 +1,5 @@
 name: Shadowkey first dungeon scene — Goblin NPC ARMv5 SIS
-# Step194: 40 Hz animation sampling and 1.2x faster playback
+# Step195: 40 Hz sampling and 36 source animation frames per second
 
 on:
   push:

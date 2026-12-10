@@ -9,7 +9,7 @@ using shadowkey_gui::Layout; using shadowkey_gui::Model; using shadowkey_gui::Re
 TRect NativeRect(const Rect&r){return TRect(r.x,r.y,r.x+r.width,r.y+r.height);}
 void Fill(CWindowGc*g,const Rect&r,TUint c){g->SetBrushColor(TRgb(c));g->DrawRect(NativeRect(r));}
 TUint StageColor(int s){
- switch(s){case -1:return 0x00e03030;case -2:return 0x00e08030;case -3:return 0x00ffffff;case -4:return 0x0000ffff;case -5:return 0x00ff00ff;case -6:case -7:case -8:case -9:case -10:case -11:case -12:case -13:case -14:return 0x00ff6060;
+ switch(s){case -1:return 0x00e03030;case -2:return 0x00e08030;case -3:return 0x00ffffff;case -4:return 0x0000ffff;case -5:return 0x00ff00ff;case -6:case -7:case -8:case -9:case -10:case -11:case -12:case -13:case -14:case -15:return 0x00ff6060;
  case 1:return 0x0000d060;case 2:return 0x00e0c030;case 3:return 0x003080e0;case 4:return 0x00a050c0;case 5:return 0x0000ff80;case 6:return 0x00e0c030;case 7:return 0x003080e0;case 8:return 0x00a050c0;case 9:return 0x00d08040;case 10:return 0x0080c0d0;case 11:return 0x00c080a0;case 12:return 0x0080a060;case 13:return 0x00d0a060;case 14:return 0x0000ff80;default:return 0x008fa6c7;}
 }
 void Draw(CWindowGc*g,const Layout&l,const Model&m){

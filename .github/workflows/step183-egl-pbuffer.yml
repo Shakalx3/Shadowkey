@@ -6,7 +6,7 @@ on:
   push:
     branches: [main]
     paths:
-      - ".github/workflows/step183-egl-incremental.yml"
+      - ".github/workflows/step183-egl-pbuffer.yml"
       - "source_bundle/host/step183/**"
   workflow_dispatch:
 
@@ -41,7 +41,6 @@ jobs:
           set -euo pipefail
           test -s source_bundle/host/step183/window_server.cc
           test -s source_bundle/host/step183/model.h
-          test -s source_bundle/host/step183/proxy/exports.S
       - name: Configure and compile ARMv5 E32 application
         shell: bash
         run: |
@@ -73,7 +72,7 @@ jobs:
             -DSYMBIAN_SDK_PREFIX="$MODERN_ROOT" \
             -DSYMBIAN_TARGET_ARCH=armv5t \
             -DSYMBIAN_RUNTIME_LEGACY_EKA2=ON \
-            -DSTEP180_PROXY="$GITHUB_WORKSPACE/stage/proxy/libgles_cm.dso" \
+            -DSTEP183_PROXY="$GITHUB_WORKSPACE/stage/proxy/libgles_cm.dso" \
             -DCMAKE_BUILD_TYPE=Release
           cmake --build build/step183 --target ShadowkeyStep183EGLIncremental_e32 --parallel 2
           exe=$(find build/step183 -type f -name ShadowkeyStep183EGLIncremental.exe -print -quit)

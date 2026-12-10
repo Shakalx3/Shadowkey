@@ -6,12 +6,25 @@
 #include <e32keys.h>
 #include "level_data.h"
 
+struct TModelVertex { TInt x; TInt y; TInt z; };
+struct TModelFace { TInt a; TInt u0; TInt v0; TInt b; TInt u1; TInt v1; TInt c; TInt u2; TInt v2; };
+struct TModelData {
+    const TModelVertex* vertices; TInt vertexCount;
+    const TModelFace* faces; TInt faceCount;
+    const TUint16* texture; TInt textureWidth; TInt textureHeight;
+    const TModelVertex* animationFrames; TInt animationFrameCount;
+    const char* name;
+};
+#include "crypt3_prop_data.h"
+
 // Crypt3 first-person grid renderer. The original floor/ceiling/wall textures
 // are deliberately omitted in this lightweight N95 test; walls use flat RGB565.
 static const TReal KMoveStep = 0.34;
 static const TReal KTurnSin = 0.139543;
 static const TReal KTurnCos = 0.990216;
 static const TReal KFarClip = 13.0;
+static const TReal KPropFarClip = 9.0;
+static const TReal KPropFocal = 125.0;
 
 static TInt Clamp(TInt v, TInt lo, TInt hi)
     { return v < lo ? lo : (v > hi ? hi : v); }
@@ -33,7 +46,7 @@ static TUint16 WallColor(TReal distance, TInt side)
 
 static void DrawCrypt3(CFbsBitmap& bitmap, TInt width, TInt height,
                        TReal posX, TReal posY, TReal dirX, TReal dirY,
-                       TUint16* pixels)
+                       TUint16* pixels, TReal* wallDepth)
     {
     if (!pixels || width<=0 || height<=0) return;
     TInt stride=CFbsBitmap::ScanLineLength(width,EColor64K)/2;
@@ -46,6 +59,7 @@ static void DrawCrypt3(CFbsBitmap& bitmap, TInt width, TInt height,
         for (TInt x=0;x<width;++x) row[x]=color;
         }
 
+    for (TInt x=0;x<width;++x) wallDepth[x]=KFarClip;
     TReal planeX=-dirY*0.66;
     TReal planeY= dirX*0.66;
     for (TInt x=0;x<width;++x)
@@ -76,11 +90,108 @@ static void DrawCrypt3(CFbsBitmap& bitmap, TInt width, TInt height,
         TReal distance=(side==0)?(sideX-deltaX):(sideY-deltaY);
         if (distance<0.08) distance=0.08;
         if (distance>KFarClip) continue;
+        wallDepth[x]=distance;
         TInt wallHeight=(TInt)(height/distance);
         TInt top=Clamp(horizon-wallHeight/2,0,height-1);
         TInt bottom=Clamp(horizon+wallHeight/2,0,height-1);
         TUint16 color=WallColor(distance,side);
         for (TInt y=top;y<=bottom;++y) pixels[y*stride+x]=color;
+        }
+    }
+
+
+static TUint16 PropColor(TInt modelIndex)
+    {
+    static const TUint16 colors[7]={0x7BEF,0xA514,0xB286,0xC618,0x9CF3,0x8C51,0xD69A};
+    return colors[modelIndex%7];
+    }
+struct TPropVertex2D { TReal x; TReal y; TReal depth; };
+
+static void DrawPropTriangle(TUint16* pixels, TInt stride, TInt width, TInt height,
+                             const TReal* wallDepth,
+                             const TPropVertex2D& a, const TPropVertex2D& b,
+                             const TPropVertex2D& c, TUint16 color)
+    {
+    TReal area=(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
+    if (area>-0.01 && area<0.01) return;
+    TInt minX=Clamp((TInt)Min(a.x,Min(b.x,c.x)),0,width-1);
+    TInt maxX=Clamp((TInt)Max(a.x,Max(b.x,c.x)),0,width-1);
+    TInt minY=Clamp((TInt)Min(a.y,Min(b.y,c.y)),0,height-1);
+    TInt maxY=Clamp((TInt)Max(a.y,Max(b.y,c.y)),0,height-1);
+    for (TInt y=minY;y<=maxY;++y)
+        for (TInt x=minX;x<=maxX;++x)
+            {
+            TReal px=x+0.5, py=y+0.5;
+            TReal w0=((b.x-px)*(c.y-py)-(b.y-py)*(c.x-px))/area;
+            TReal w1=((c.x-px)*(a.y-py)-(c.y-py)*(a.x-px))/area;
+            TReal w2=1.0-w0-w1;
+            if (w0<0.0 || w1<0.0 || w2<0.0) continue;
+            TReal depth=w0*a.depth+w1*b.depth+w2*c.depth;
+            if (depth>=wallDepth[x]) continue;
+            pixels[y*stride+x]=color;
+            }
+    }
+
+static void DrawCrypt3Props(TUint16* pixels, TInt width, TInt height,
+                            TReal posX, TReal posY, TReal dirX, TReal dirY,
+                            const TReal* wallDepth)
+    {
+    if (!pixels || !wallDepth) return;
+    TInt stride=CFbsBitmap::ScanLineLength(width,EColor64K)/2;
+    TReal rightX=-dirY, rightY=dirX;
+    TInt order[64];
+    TReal distances[64];
+    TInt count=Min(KCrypt3PropCount,64);
+    for (TInt i=0;i<count;++i)
+        {
+        const TCrypt3PropPlacement& p=KCrypt3PropPlacements[i];
+        TReal dx=p.x-posX, dy=p.y-posY;
+        distances[i]=dx*dx+dy*dy;
+        order[i]=i;
+        }
+    for (TInt i=0;i<count;++i)
+        for (TInt j=i+1;j<count;++j)
+            if (distances[order[j]]>distances[order[i]])
+                { TInt t=order[i]; order[i]=order[j]; order[j]=t; }
+
+    for (TInt n=0;n<count;++n)
+        {
+        const TCrypt3PropPlacement& p=KCrypt3PropPlacements[order[n]];
+        TReal dx=p.x-posX, dy=p.y-posY;
+        TReal centerDepth=dx*dirX+dy*dirY;
+        if (centerDepth<=0.25 || centerDepth>KPropFarClip) continue;
+        const TModelData& model=KCrypt3PropModels[p.modelIndex];
+        if (!model.vertices || !model.faces || model.vertexCount<=0 || model.vertexCount>64) continue;
+        TPropVertex2D projected[64];
+        TReal cs=1.0, sn=0.0;
+        Math::Sin(sn,p.yaw);
+        Math::Cos(cs,p.yaw);
+        for (TInt v=0;v<model.vertexCount;++v)
+            {
+            const TModelVertex& src=model.vertices[v];
+            TReal lx=src.x/256.0, ly=src.y/256.0, lz=src.z/256.0;
+            TReal rx=lx*cs-ly*sn;
+            TReal ry=lx*sn+ly*cs;
+            TReal vx=(p.x+rx)-posX, vy=(p.y+ry)-posY;
+            TReal depth=vx*dirX+vy*dirY;
+            if (depth<0.18) depth=0.18;
+            TReal lateral=vx*rightX+vy*rightY;
+            projected[v].depth=depth;
+            projected[v].x=width*0.5+lateral*KPropFocal/depth;
+            projected[v].y=height*0.5-(lz+p.z-1.35)*KPropFocal/depth;
+            }
+        TUint16 color=PropColor(p.modelIndex);
+        for (TInt f=0;f<model.faceCount;++f)
+            {
+            const TModelFace& face=model.faces[f];
+            if (face.a<0 || face.b<0 || face.c<0 ||
+                face.a>=model.vertexCount || face.b>=model.vertexCount || face.c>=model.vertexCount) continue;
+            const TPropVertex2D& a=projected[face.a];
+            const TPropVertex2D& b=projected[face.b];
+            const TPropVertex2D& c=projected[face.c];
+            if (a.depth>KPropFarClip && b.depth>KPropFarClip && c.depth>KPropFarClip) continue;
+            DrawPropTriangle(pixels,stride,width,height,wallDepth,a,b,c,color);
+            }
         }
     }
 
@@ -132,13 +243,15 @@ static TInt RunViewer()
                     TReal posX=108.40, posY=69.70;
                     TReal dirX=-0.995, dirY=0.020;
                     CFbsBitmap frame;
-                    error=frame.Create(size,EColor64K);
+                    TReal* wallDepth=new TReal[size.iWidth];
+                    if (!wallDepth) error=KErrNoMemory;
+                    if (error==KErrNone) error=frame.Create(size,EColor64K);
                     if (error==KErrNone)
                         {
                         frame.LockHeap(ETrue);
                         TUint16* pixels=reinterpret_cast<TUint16*>(frame.DataAddress());
                         if (!pixels) error=KErrNoMemory;
-                        else DrawCrypt3(frame,size.iWidth,size.iHeight,posX,posY,dirX,dirY,pixels);
+                        else { DrawCrypt3(frame,size.iWidth,size.iHeight,posX,posY,dirX,dirY,pixels,wallDepth); DrawCrypt3Props(pixels,size.iWidth,size.iHeight,posX,posY,dirX,dirY,wallDepth); }
                         frame.UnlockHeap(ETrue);
                         }
                     const TRect full(0,0,size.iWidth,size.iHeight);
@@ -197,7 +310,7 @@ static TInt RunViewer()
                                 {
                                 frame.LockHeap(ETrue);
                                 TUint16* pixels=reinterpret_cast<TUint16*>(frame.DataAddress());
-                                if (pixels) DrawCrypt3(frame,size.iWidth,size.iHeight,posX,posY,dirX,dirY,pixels);
+                                if (pixels) { DrawCrypt3(frame,size.iWidth,size.iHeight,posX,posY,dirX,dirY,pixels,wallDepth); DrawCrypt3Props(pixels,size.iWidth,size.iHeight,posX,posY,dirX,dirY,wallDepth); }
                                 frame.UnlockHeap(ETrue);
                                 window.Invalidate(full);
                                 session.Flush();
@@ -208,6 +321,7 @@ static TInt RunViewer()
                         timer.Close();
                         }
                     frame.Reset();
+                    delete[] wallDepth;
                     window.Close();
                     }
                 group.Close();

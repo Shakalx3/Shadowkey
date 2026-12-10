@@ -584,3 +584,14 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - SHA-256: `07705d1969ad0c75f6e69616a7065a6ca4d8b8a11bcccf55c3e1900e878ffb41`; matches the packaging job log and GitHub release asset digest.
 - Physical-device test pending. The diagnostic still only loads the GLES library and resolves export addresses; it does not call GLES, draw, or prove hardware acceleration.
 - Next: install Step186. Check the displayed two-digit values, then continue from 11 through 14. Report the final number or any error number/crash.
+
+
+## 2026-12-10 — Step187 source committed; CI triggered
+
+- Corrected the Step186 result interpretation from the exact Step186 source mapping: visible error `92` is internal `-12`; lookup index 5 maps to ordinal `194`. The last successful display `10` corresponds to ordinal `162`. Ordinal `243` is the following lookup, not the reported failure.
+- Step187 preserves the proven EGL and dynamic-library load sequence, and changes only progression after GLES export lookup: it records/displays a failed lookup code but increments an independent lookup cursor, so the next center press continues to the next ordinal. Failures during EGL setup or DLL loading still stop the sequence.
+- Added Step187 as a separate application with UID3 `0xE000BF06`; Step186 remains untouched as the prior baseline.
+- Corrected the workflow push path to match the actual workflow filename `.github/workflows/step187-continuing-gles.yml`. Renamed the CMake proxy variable and model header guard to Step187 identifiers.
+- Source is on branch `step187-continue-gles-ordinal-diagnostics`; this branch is intentionally separate from `main` until the new workflow is verified.
+- CI run, build conclusion, SIS asset, and device result: pending. No installer link is available until CI completes and the release asset is verified.
+- Next: verify the triggered ARMv5 build and SIS packaging. If CI passes, install Step187 and continue after error `92`; report each displayed stage/error through stage `14`. No GLES function calls or drawing are included.

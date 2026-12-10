@@ -170,7 +170,7 @@ def main():
               "#endif"])
     out_dir = Path("source_bundle/host/step189")
     out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / "crypt3_prop_data.h").write_text("\\n".join(h) + "\\n", encoding="ascii")
+    (out_dir / "crypt3_prop_data.h").write_text("\n".join(h) + "\n", encoding="ascii")
     manifest = {
         "zone": "Crypt3", "entity_records": count,
         "exported_prop_models": [{"slot": s, "file": selected[s][0],

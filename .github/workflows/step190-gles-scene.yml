@@ -6,7 +6,7 @@ on:
   push:
     branches: [main]
     paths:
-      - ".github/workflows/step190-egl-pbuffer.yml"
+      - ".github/workflows/step190-gles-scene.yml"
       - "source_bundle/host/step190/**"
   workflow_dispatch:
 
@@ -39,8 +39,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test -s source_bundle/host/step190/window_server.cc
-          test -s source_bundle/host/step190/model.h
+          test -s source_bundle/host/step190/main.cpp
+          test -s source_bundle/host/step190/CMakeLists.txt
       - name: Configure and compile ARMv5 E32 application
         shell: bash
         run: |
@@ -74,15 +74,15 @@ jobs:
             -DSYMBIAN_RUNTIME_LEGACY_EKA2=ON \
             -DSTEP190_PROXY="$GITHUB_WORKSPACE/stage/proxy/libgles_cm.dso" \
             -DCMAKE_BUILD_TYPE=Release
-          cmake --build build/step190 --target ShadowkeyStep190EGLIncremental_e32 --parallel 2
-          exe=$(find build/step190 -type f -name ShadowkeyStep190EGLIncremental.exe -print -quit)
+          cmake --build build/step190 --target ShadowkeyStep190GLESScene_e32 --parallel 2
+          exe=$(find build/step190 -type f -name ShadowkeyStep190GLESScene.exe -print -quit)
           test -s "$exe"
           mkdir -p stage
-          cp "$exe" stage/ShadowkeyStep190EGLIncremental.exe
+          cp "$exe" stage/ShadowkeyStep190GLESScene.exe
           python3 - <<'PY'
           import struct
           from pathlib import Path
-          p=Path("stage/ShadowkeyStep190EGLIncremental.exe")
+          p=Path("stage/ShadowkeyStep190GLESScene.exe")
           b=p.read_bytes()
           assert b[0x10:0x14] == b"EPOC", "not an E32 image"
           uid1,uid2,uid3=struct.unpack_from("<III",b)
@@ -99,10 +99,10 @@ jobs:
         run: |
           set -euo pipefail
           tag="shadowkey-step190-e32-$GITHUB_RUN_ID"
-          gh release create "$tag" stage/ShadowkeyStep190EGLIncremental.exe \
+          gh release create "$tag" stage/ShadowkeyStep190GLESScene.exe \
             --repo "$GITHUB_REPOSITORY" \
             --title "Shadowkey Step190 GLES core call diagnostic E32" \
-            --notes "Step190 incremental EGL diagnostic. The center key advances one EGL stage at a time."
+            --notes "Step190 GLES pbuffer triangle diagnostic. The center key advances one EGL stage at a time."
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
   package-sis:
     runs-on: windows-latest
@@ -117,7 +117,7 @@ jobs:
           E32_TAG: ${{ needs.build-e32.outputs.e32_tag }}
         run: |
           New-Item -ItemType Directory -Force stage,sdk | Out-Null
-          gh release download $env:E32_TAG --repo $env:GITHUB_REPOSITORY --pattern ShadowkeyStep190EGLIncremental.exe --dir stage
+          gh release download $env:E32_TAG --repo $env:GITHUB_REPOSITORY --pattern ShadowkeyStep190GLESScene.exe --dir stage
           gh release download s60-sdk-3.1-fp1-20261108 --repo $env:GITHUB_REPOSITORY --pattern s60-sdk-devkit-core.tar.gz --dir sdk
           tar -xzf sdk/s60-sdk-devkit-core.tar.gz -C sdk
           $sdkRoot = Join-Path (Get-Location) "sdk"
@@ -138,10 +138,10 @@ jobs:
           $env:PATH = "$env:EPOCRC_DIR;$env:PATH"
           Push-Location $out
           try {
-            & $env:EPOCRC -v -u "-I$include" "-t$out" $rss "-oShadowkeyStep190EGLIncremental_reg.rsc" "-hShadowkeyStep190EGLIncremental_reg.rsg" 2>&1 | Tee-Object -FilePath epocrc.log
+            & $env:EPOCRC -v -u "-I$include" "-t$out" $rss "-oShadowkeyStep190GLESScene_reg.rsc" "-hShadowkeyStep190GLESScene_reg.rsg" 2>&1 | Tee-Object -FilePath epocrc.log
             if ($LASTEXITCODE -ne 0) { throw "epocrc failed with exit code $LASTEXITCODE" }
           } finally { Pop-Location }
-          if (!(Test-Path stage/ShadowkeyStep190EGLIncremental_reg.rsc)) { throw "Registration RSC missing" }
+          if (!(Test-Path stage/ShadowkeyStep190GLESScene_reg.rsc)) { throw "Registration RSC missing" }
       - name: Create S60 3rd Edition FP1 SIS
         shell: pwsh
         run: |
@@ -150,14 +150,14 @@ jobs:
             '[0x102032BE], 0, 0, 0, {"S60 3rd Edition FP1"}'
             '%{"OpenAI"}'
             ':"OpenAI"'
-            '"stage/ShadowkeyStep190EGLIncremental.exe" - "!:\sys\bin\ShadowkeyStep190EGLIncremental.exe"'
-            '"stage/ShadowkeyStep190EGLIncremental_reg.rsc" - "!:\private\10003a3f\import\apps\ShadowkeyStep190EGLIncremental_reg.rsc"'
-          ) | Set-Content stage/ShadowkeyStep190EGLIncremental.pkg -Encoding ascii
-          & $env:MAKESIS -v stage/ShadowkeyStep190EGLIncremental.pkg stage/ShadowkeyStep190EGLIncremental.sis
+            '"stage/ShadowkeyStep190GLESScene.exe" - "!:\sys\bin\ShadowkeyStep190GLESScene.exe"'
+            '"stage/ShadowkeyStep190GLESScene_reg.rsc" - "!:\private\10003a3f\import\apps\ShadowkeyStep190GLESScene_reg.rsc"'
+          ) | Set-Content stage/ShadowkeyStep190GLESScene.pkg -Encoding ascii
+          & $env:MAKESIS -v stage/ShadowkeyStep190GLESScene.pkg stage/ShadowkeyStep190GLESScene.sis
           if ($LASTEXITCODE -ne 0) { throw "makesis failed" }
-          if (!(Test-Path stage/ShadowkeyStep190EGLIncremental.sis)) { throw "SIS was not generated" }
-          $versionedSis = "stage/ShadowkeyStep190EGLIncremental-$env:GITHUB_RUN_ID.sis"
-          Copy-Item stage/ShadowkeyStep190EGLIncremental.sis $versionedSis
+          if (!(Test-Path stage/ShadowkeyStep190GLESScene.sis)) { throw "SIS was not generated" }
+          $versionedSis = "stage/ShadowkeyStep190GLESScene-$env:GITHUB_RUN_ID.sis"
+          Copy-Item stage/ShadowkeyStep190GLESScene.sis $versionedSis
           $hash = (Get-FileHash $versionedSis -Algorithm SHA256).Hash
           "SIS SHA256: $hash"
           "SIS bytes: $((Get-Item $versionedSis).Length)"
@@ -168,9 +168,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = "shadowkey-step190-sis-$env:GITHUB_RUN_ID"
-          $versionedSis = "stage/ShadowkeyStep190EGLIncremental-$env:GITHUB_RUN_ID.sis"
+          $versionedSis = "stage/ShadowkeyStep190GLESScene-$env:GITHUB_RUN_ID.sis"
           $hash = (Get-FileHash $versionedSis -Algorithm SHA256).Hash
-          gh release create $tag $versionedSis --repo $env:GITHUB_REPOSITORY --title "Shadowkey Step190 GLES core call diagnostic SIS" --notes "Install on Nokia N95 / S60 3rd Edition FP1. Each center-key press advances one EGL stage at a time. This test uses a 128x128 pbuffer, not a native window surface, to isolate EGL context creation. This uses the known-working plain Symbian entry point and S60 application registration layout. It creates a 128x128 EGL pbuffer instead of a native window surface. SHA256: $hash"
+          gh release create $tag $versionedSis --repo $env:GITHUB_REPOSITORY --title "Shadowkey Step190 GLES core call diagnostic SIS" --notes "Install on Nokia N95 / S60 3rd Edition FP1. GLES commands are resolved dynamically from libgles_cm.dll and rendered into an EGL pbuffer, then read back to the Window Server bitmap. This test uses a 128x128 pbuffer, not a native window surface, to isolate EGL context creation. This uses the known-working plain Symbian entry point and S60 application registration layout. It creates a 128x128 EGL pbuffer instead of a native window surface. SHA256: $hash"
           if ($LASTEXITCODE -ne 0) { throw "GitHub release publication failed" }
       - name: Publish SIS and build logs as workflow artifact
         if: always()
@@ -178,9 +178,9 @@ jobs:
         with:
           name: shadowkey-step190-egl-incremental
           path: |
-            stage/ShadowkeyStep190EGLIncremental-*.sis
-            stage/ShadowkeyStep190EGLIncremental.exe
-            stage/ShadowkeyStep190EGLIncremental.pkg
+            stage/ShadowkeyStep190GLESScene-*.sis
+            stage/ShadowkeyStep190GLESScene.exe
+            stage/ShadowkeyStep190GLESScene.pkg
             stage/epocrc.log
           if-no-files-found: warn
           retention-days: 90

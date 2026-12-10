@@ -385,11 +385,8 @@ static void DrawTexturedModel(CFbsBitmap& aBitmap, const TModelData& aModel,
         TReal rowW0=((x1-startX)*(y2-startY)-(y1-startY)*(x2-startX))*invArea;
         TReal rowW1=((x2-startX)*(y0-startY)-(y2-startY)*(x0-startX))*invArea;
         const TReal invDepthDx=w0dx*p0.iInvDepth+w1dx*p1.iInvDepth-(w0dx+w1dx)*p2.iInvDepth;
-        const TReal invDepthDy=w0dy*p0.iInvDepth+w1dy*p1.iInvDepth-(w0dy+w1dy)*p2.iInvDepth;
         const TReal uozDx=w0dx*u0z+w1dx*u1z-(w0dx+w1dx)*u2z;
         const TReal vozDx=w0dx*v0z+w1dx*v1z-(w0dx+w1dx)*v2z;
-        const TReal uozDy=w0dy*u0z+w1dy*u1z-(w0dy+w1dy)*u2z;
-        const TReal vozDy=w0dy*v0z+w1dy*v1z-(w0dy+w1dy)*v2z;
         for (TInt y=minY;y<=maxY;++y)
             {
             TReal w0=rowW0;

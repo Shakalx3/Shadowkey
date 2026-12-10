@@ -645,3 +645,18 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - SHA-256: `92fd484ad5c4474517fc7e789d00907bec1b8d2f16343e6f911c26f1e5be49c3`.
 - Build and publication are verified. Physical Nokia N95 scene appearance, frame rate, and animation are still **untested**.
 - Next: install this SIS on the RM-320 and confirm whether the goblin appears inside the room, whether the floor/walls are visible, and whether the scene remains responsive.
+
+
+## 2026-12-10 — Step188 physical test and Step189 scene visibility/performance revision
+
+- User tested Step188 on the physical Nokia N95 and supplied a photograph.
+- Confirmed device result: goblin mesh and texture render; dungeon walls are not visibly distinguishable; playback is not sufficiently smooth.
+- Step189 keeps the validated goblin extraction and textured software renderer, but replaces the hard-to-see projected wall-line backdrop with a high-contrast screen-space perspective room: rear wall masonry courses, receding side-wall courses, and a brighter tiled floor.
+- Reduced full textured-model redraw frequency from approximately 30 to 15 updates per second and advances the embedded goblin pose every second render update; yaw increment was doubled to preserve approximately the same rotation speed.
+- New source: `source_bundle/host/step189/main.cpp`; separate UID3 `0xE000BF08`; new workflow `.github/workflows/step189-dungeon-scene.yml`.
+- Commits: source `6f557f2c85574e9b421d78f3ac64289afbb60f97`; CMake `f7347df8709aa261d72268737eb58dbe82794a8e`; registration resource `f0695494c490121b0a26d2d4cfc957e857176b21`; workflow `c2d34b0a074bb450e24c2475507e13657159d982`.
+- GitHub Actions run `48485682582`: both `build-e32` and `package-sis` completed with conclusion **success**.
+- Verified release tag: `shadowkey-step189-sis-48485682582`.
+- Verified SIS: `ShadowkeyStep189Scene-48485682582.sis` (87,240 bytes).
+- Direct download: https://github.com/Shakalx3/Shadowkey/releases/download/shadowkey-step189-sis-48485682582/ShadowkeyStep189Scene-48485682582.sis
+- Physical device result for Step189 is pending. The 15 Hz redraw cap is a performance experiment, not a measured FPS guarantee.

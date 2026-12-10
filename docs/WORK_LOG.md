@@ -867,3 +867,23 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - Step205 is accepted as the current known-good renderer baseline. Keep its texture mapping and performance as the comparison point for future optimization. Do not replace it with a faster but visibly distorted renderer without the user's approval.
 - Future fallback idea, not yet implemented: retain the fast affine rasterizer and pre-subdivide only large triangles (a PS1-style approach) to reduce visible texture warping. Treat this as an experiment; additional triangles may increase rasterization cost, so benchmark on device before accepting it.
 - Next: preserve Step205 as the stable baseline. Any later optimization should be isolated, reversible, and compared on the physical N95 for both texture correctness and FPS.
+
+
+## Step206 — Crypt3 prop placement and mesh extraction groundwork (2026-12-10)
+
+- Selected Crypt3 as the first compact dungeon test candidate: its entity table contains 129 placements, compared with 292 in Crypt2. This is a placement-count comparison, not a claim that Crypt3 has smaller traversable area.
+- Confirmed the Crypt3 entity table format: 4-byte count followed by 129 records of 72 bytes. Position fields X/Y/Z and the yaw candidate are signed 8.8 values scaled by 1/256; script names are stored in the record. The coordinate scale agrees with the existing UmbraKeth path analysis.
+- Added `tools/export_native_crypt3_props.py`. It reads `Crypt3.ent`, `Crypt3_models.txt`, `models.idx`, and `models.huge`; accepts only explicit script-to-model filename mappings; deduplicates co-located chest state records; and exports a C++ header plus JSON manifest. It deliberately skips sprites and creatures rather than guessing a mesh mapping.
+- Explicitly extracted seven static textured prop meshes:
+  - slot 5 `sbarrel.bin`: 15 vertices, 26 faces;
+  - slot 15 `chest_closed.bin`: 15 vertices, 26 faces;
+  - slot 38 `ironmaiden.bin`: 24 vertices, 34 faces;
+  - slot 46 `aletap.bin`: 24 vertices, 36 faces;
+  - slot 48 `crate.bin`: 8 vertices, 12 faces;
+  - slot 76 `brazier.bin`: 24 vertices, 29 faces;
+  - slot 82 `urn.bin`: 21 vertices, 35 faces.
+- Exported 20 static prop placements with original X/Y/Z and yaw candidates. The 60 torches, five weapon racks, skull piles, spiderwebs, skeletons, doors, and creatures are currently skipped because their script-to-3D-mesh mapping is not yet validated or they are sprite/script-driven resources. They are not silently replaced.
+- Initial exporter run `48502203188` completed its build but exposed a parser issue: entity script strings were not terminated at NUL, so no mappings matched. Fixed the parser to split at the actual NUL byte in commit `9631a86fc083bb2cb770d5805b2c0dec38cf4ce5`.
+- Corrected workflow run `48502405311`: export step succeeded, ARMv5 E32 compile succeeded, and the manifest reports exactly 7 prop meshes and 20 placements. Run URL: https://github.com/Shakalx3/Shadowkey/actions/runs/48502405311
+- This is an extraction/build validation only. The generated prop data is not yet connected to the renderer; no new dungeon scene or fog-of-war/draw-distance behavior is claimed, and the SIS from this workflow must not be presented as the dungeon test.
+- Next: integrate the original Crypt3 grid as dungeon geometry, place the 20 extracted meshes in world coordinates, add a configurable far clip with Silent Hill-style distance fog, and cull props beyond that distance. Validate camera/world axes and yaw using a fixed test view before adding player movement. Preserve Step205 as the visual/performance baseline.

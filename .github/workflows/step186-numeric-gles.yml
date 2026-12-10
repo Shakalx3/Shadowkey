@@ -6,7 +6,7 @@ on:
   push:
     branches: [main]
     paths:
-      - ".github/workflows/step186-dynamic-gles.yml"
+      - ".github/workflows/step186-numeric-gles.yml"
       - "source_bundle/host/step186/**"
   workflow_dispatch:
 

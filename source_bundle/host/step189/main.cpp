@@ -568,7 +568,7 @@ static TInt RunViewer()
                     CFbsBitmap frame;
                     error = frame.Create(size, EColor64K);
                     TProjectedPoint* projected = NULL;
-                    TReal* depth = NULL;
+                    TUint16* depth = NULL;
                     TInt stride = CFbsBitmap::ScanLineLength(size.iWidth,EColor64K)/2;
                     if (error == KErrNone)
                         {

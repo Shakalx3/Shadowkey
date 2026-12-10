@@ -807,3 +807,11 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - This is a deliberate precision/performance tradeoff. Close coplanar surfaces may quantize to equal depth; inspect the goblin for missing/flickering surfaces on device. No FPS gain is claimed until measured.
 - Source commit: `b19812cca5ece7074920d54316e8a2d5621db8c3`.
 - Step199 result: no measurable FPS improvement. Step200 build and device validation pending.
+
+
+## Step200 — compile correction (2026-12-10)
+- First CI attempt for source commit `b19812cca5ece7074920d54316e8a2d5621db8c3`, run `48496342805`, failed during ARMv5 compilation; `package-sis` was skipped.
+- Compiler diagnostics identified a stale local declaration in `RunViewer`: the allocated depth buffer was cast to `TUint16*` but assigned to a `TReal*`, and that stale pointer type also failed the `DrawTexturedModel` call signature.
+- Corrected the local buffer declaration to `TUint16*`. No renderer algorithm or quantization constants changed.
+- Fix commit: `cea2665279ef836f4b539611ec7e0c865e5a54e1`.
+- New ARMv5/SIS workflow run and release asset: pending verification. The installer is not ready until both jobs succeed and the release asset is confirmed.

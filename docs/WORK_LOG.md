@@ -775,3 +775,10 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - Workflow label commit: `897ea7ff51ca17624fdc6a15e4884533fbd4045c`.
 - ARMv5 build, SIS packaging, release publication, and Step197 physical-device test: pending. Do not treat successful compilation as proof that the crash is fixed.
 - Next: verify both CI jobs and the exact SIS asset, then have the user test whether the app remains open, whether the goblin animates, and whether the FPS counter is visible.
+
+
+## Step198 — visible FPS overlay (2026-12-10)
+- Based on device test of Step197: goblin renders and animation runs, but the FPS counter is not visible.
+- Kept the Step197 render loop, animation rate (0.9 source frames per 40Hz update), and completed-redraw FPS measurement unchanged.
+- Changed only the framebuffer overlay: added a small opaque black backing panel and bright green RGB565 glyphs, positioned at the upper-left corner for contrast.
+- Build is triggered by commit c50187f14814296277c69de2b2dc56f08da29435; installer publication is pending CI.

@@ -913,3 +913,17 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - Important limitation: this first pass renders the original grid as flat-color walls; it does not yet draw the extracted 3D prop meshes or reconstruct the original polygonal ceiling/floor. The prop data is exported but not yet integrated into the renderer.
 - Physical Nokia N95 validation is pending. CI success, if achieved, will not prove correct spawn orientation, collision feel, key handling, or acceptable FPS on-device.
 - Next: verify run `48503682193`; fix any build issues; then integrate nearby original static prop meshes with camera-distance culling before declaring the Crypt3 test scene ready.
+
+
+### Crypt3 raycaster build checkpoint
+
+- The first workflow attempt `48503682193` stopped during export because it still copied the now-unused goblin `model_data.h` from a stale Step165 path. This was a workflow-only error; no compiler failure occurred.
+- Removed the obsolete goblin-model copy from the Crypt3 workflow.
+- Corrected workflow run `48503802779`:
+  - texture-free Crypt3 grid export: **success**;
+  - static Crypt3 prop extraction: **success** (7 mesh records / 20 placements);
+  - ARMv5 E32 compile and UID validation: **success**;
+  - E32 intermediate release publication: **success**;
+  - Windows S60 FP1 SIS packaging: still in progress at this checkpoint.
+- The current renderer is a first-person raycaster using Crypt3's original walkability mask, flat-color wall columns, flat ceiling/floor fills, D-pad movement/turning, collision and distance fog.
+- The extracted prop meshes are not yet drawn by this raycaster. Do not treat the current E32 build as the complete requested test scene until the prop rendering pass is integrated.

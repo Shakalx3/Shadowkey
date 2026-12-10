@@ -1016,3 +1016,16 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - SHA-256: 102490ADB416DB82EA66795BB990EE9E8A9726520F454A706B8771C5A3C8FCFB.
 - Download: https://github.com/Shakalx3/Shadowkey/releases/download/shadowkey-crypt3-firstperson-sis-48521742549/ShadowkeyCrypt3-48521742549.sis
 - Device verification pending. Next test: confirm left/right, prop upright orientation, head-on visibility, and FPS near props. Do not claim the performance issue is fully solved; the change removes a major near-plane worst case but the per-pixel floating-point rasterizer remains expensive.
+
+
+## 2026-12-10 — Add bright-green FPS overlay
+
+- User confirmed left/right controls now behave correctly and requested an FPS counter in a screen corner, using bright-green digits.
+- Added a compact pixel-font overlay in the upper-left corner: green “FPS” label and numeric value, updated over a one-second measurement window from completed render cycles. Overlay is drawn after the world and props so it remains visible.
+- Commit: d539e50f97303cc0ce7d16f21259a4d950d0df10.
+- GitHub Actions run 48523665867: ARMv5 build and SIS packaging succeeded.
+- Release: shadowkey-crypt3-firstperson-sis-48523665867.
+- Asset: ShadowkeyCrypt3-48523665867.sis, 53,892 bytes.
+- SHA-256: 90B982A8D5AA9B1BA5B6CA8F5EC9D0ECC61B84A129D8579FA7850856DA073A84.
+- Download: https://github.com/Shakalx3/Shadowkey/releases/download/shadowkey-crypt3-firstperson-sis-48523665867/ShadowkeyCrypt3-48523665867.sis
+- Device rendering of the overlay is pending user test; build success is not device verification.

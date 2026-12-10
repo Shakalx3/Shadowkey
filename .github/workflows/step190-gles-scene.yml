@@ -102,7 +102,7 @@ jobs:
           gh release create "$tag" stage/ShadowkeyStep190GLESScene.exe \
             --repo "$GITHUB_REPOSITORY" \
             --title "Shadowkey Step190 GLES core call diagnostic E32" \
-            --notes "Step190 GLES pbuffer triangle diagnostic. The center key advances one EGL stage at a time."
+            --notes "Step190 GLES pbuffer triangle diagnostic. Press any key to close the GLES pbuffer triangle test."
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
   package-sis:
     runs-on: windows-latest
@@ -133,7 +133,7 @@ jobs:
         shell: pwsh
         run: |
           $out = Join-Path (Get-Location) "stage"
-          $rss = Join-Path (Get-Location) "source_bundle/host/step190/ShadowkeyStep190EGLPbuffer_reg.rss"
+          $rss = Join-Path (Get-Location) "source_bundle/host/step190/ShadowkeyStep190GLESScene_reg.rss"
           $include = Join-Path (Get-Location) "sdk/Epoc32/include"
           $env:PATH = "$env:EPOCRC_DIR;$env:PATH"
           Push-Location $out
@@ -146,7 +146,7 @@ jobs:
         shell: pwsh
         run: |
           @(
-            '#{"Shadowkey Step190 EGL Incremental"},(0xE000BF09),1,0,0,TYPE=SA'
+            '#{"Shadowkey Step190 GLES Scene"},(0xE000BF09),1,0,0,TYPE=SA'
             '[0x102032BE], 0, 0, 0, {"S60 3rd Edition FP1"}'
             '%{"OpenAI"}'
             ':"OpenAI"'

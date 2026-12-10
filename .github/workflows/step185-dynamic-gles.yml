@@ -6,7 +6,7 @@ on:
   push:
     branches: [main]
     paths:
-      - ".github/workflows/step185-egl-pbuffer.yml"
+      - ".github/workflows/step185-dynamic-gles.yml"
       - "source_bundle/host/step185/**"
   workflow_dispatch:
 
@@ -72,17 +72,17 @@ jobs:
             -DSYMBIAN_SDK_PREFIX="$MODERN_ROOT" \
             -DSYMBIAN_TARGET_ARCH=armv5t \
             -DSYMBIAN_RUNTIME_LEGACY_EKA2=ON \
-            -DSTEP183_PROXY="$GITHUB_WORKSPACE/stage/proxy/libgles_cm.dso" \
+            -DSTEP185_PROXY="$GITHUB_WORKSPACE/stage/proxy/libgles_cm.dso" \
             -DCMAKE_BUILD_TYPE=Release
-          cmake --build build/step185 --target ShadowkeyStep185EGLIncremental_e32 --parallel 2
-          exe=$(find build/step185 -type f -name ShadowkeyStep185EGLIncremental.exe -print -quit)
+          cmake --build build/step185 --target ShadowkeyStep185DynamicGLES_e32 --parallel 2
+          exe=$(find build/step185 -type f -name ShadowkeyStep185DynamicGLES.exe -print -quit)
           test -s "$exe"
           mkdir -p stage
-          cp "$exe" stage/ShadowkeyStep185EGLIncremental.exe
+          cp "$exe" stage/ShadowkeyStep185DynamicGLES.exe
           python3 - <<'PY'
           import struct
           from pathlib import Path
-          p=Path("stage/ShadowkeyStep185EGLIncremental.exe")
+          p=Path("stage/ShadowkeyStep185DynamicGLES.exe")
           b=p.read_bytes()
           assert b[0x10:0x14] == b"EPOC", "not an E32 image"
           uid1,uid2,uid3=struct.unpack_from("<III",b)
@@ -99,7 +99,7 @@ jobs:
         run: |
           set -euo pipefail
           tag="shadowkey-step185-e32-$GITHUB_RUN_ID"
-          gh release create "$tag" stage/ShadowkeyStep185EGLIncremental.exe \
+          gh release create "$tag" stage/ShadowkeyStep185DynamicGLES.exe \
             --repo "$GITHUB_REPOSITORY" \
             --title "Shadowkey Step185 dynamic GLES ordinal diagnostic E32" \
             --notes "Step185 verifies the known-good EGL pbuffer path, then dynamically loads libgles_cm.dll and resolves one GLES export ordinal per center-key press. It does not call GLES functions."
@@ -117,7 +117,7 @@ jobs:
           E32_TAG: ${{ needs.build-e32.outputs.e32_tag }}
         run: |
           New-Item -ItemType Directory -Force stage,sdk | Out-Null
-          gh release download $env:E32_TAG --repo $env:GITHUB_REPOSITORY --pattern ShadowkeyStep185EGLIncremental.exe --dir stage
+          gh release download $env:E32_TAG --repo $env:GITHUB_REPOSITORY --pattern ShadowkeyStep185DynamicGLES.exe --dir stage
           gh release download s60-sdk-3.1-fp1-20261108 --repo $env:GITHUB_REPOSITORY --pattern s60-sdk-devkit-core.tar.gz --dir sdk
           tar -xzf sdk/s60-sdk-devkit-core.tar.gz -C sdk
           $sdkRoot = Join-Path (Get-Location) "sdk"
@@ -133,15 +133,15 @@ jobs:
         shell: pwsh
         run: |
           $out = Join-Path (Get-Location) "stage"
-          $rss = Join-Path (Get-Location) "source_bundle/host/step185/ShadowkeyStep185EGLPbuffer_reg.rss"
+          $rss = Join-Path (Get-Location) "source_bundle/host/step185/ShadowkeyStep185DynamicGLES_reg.rss"
           $include = Join-Path (Get-Location) "sdk/Epoc32/include"
           $env:PATH = "$env:EPOCRC_DIR;$env:PATH"
           Push-Location $out
           try {
-            & $env:EPOCRC -v -u "-I$include" "-t$out" $rss "-oShadowkeyStep185EGLIncremental_reg.rsc" "-hShadowkeyStep185EGLIncremental_reg.rsg" 2>&1 | Tee-Object -FilePath epocrc.log
+            & $env:EPOCRC -v -u "-I$include" "-t$out" $rss "-oShadowkeyStep185DynamicGLES_reg.rsc" "-hShadowkeyStep185DynamicGLES_reg.rsg" 2>&1 | Tee-Object -FilePath epocrc.log
             if ($LASTEXITCODE -ne 0) { throw "epocrc failed with exit code $LASTEXITCODE" }
           } finally { Pop-Location }
-          if (!(Test-Path stage/ShadowkeyStep185EGLIncremental_reg.rsc)) { throw "Registration RSC missing" }
+          if (!(Test-Path stage/ShadowkeyStep185DynamicGLES_reg.rsc)) { throw "Registration RSC missing" }
       - name: Create S60 3rd Edition FP1 SIS
         shell: pwsh
         run: |
@@ -150,14 +150,14 @@ jobs:
             '[0x102032BE], 0, 0, 0, {"S60 3rd Edition FP1"}'
             '%{"OpenAI"}'
             ':"OpenAI"'
-            '"stage/ShadowkeyStep185EGLIncremental.exe" - "!:\sys\bin\ShadowkeyStep185EGLIncremental.exe"'
-            '"stage/ShadowkeyStep185EGLIncremental_reg.rsc" - "!:\private\10003a3f\import\apps\ShadowkeyStep185EGLIncremental_reg.rsc"'
-          ) | Set-Content stage/ShadowkeyStep185EGLIncremental.pkg -Encoding ascii
-          & $env:MAKESIS -v stage/ShadowkeyStep185EGLIncremental.pkg stage/ShadowkeyStep185EGLIncremental.sis
+            '"stage/ShadowkeyStep185DynamicGLES.exe" - "!:\sys\bin\ShadowkeyStep185DynamicGLES.exe"'
+            '"stage/ShadowkeyStep185DynamicGLES_reg.rsc" - "!:\private\10003a3f\import\apps\ShadowkeyStep185DynamicGLES_reg.rsc"'
+          ) | Set-Content stage/ShadowkeyStep185DynamicGLES.pkg -Encoding ascii
+          & $env:MAKESIS -v stage/ShadowkeyStep185DynamicGLES.pkg stage/ShadowkeyStep185DynamicGLES.sis
           if ($LASTEXITCODE -ne 0) { throw "makesis failed" }
-          if (!(Test-Path stage/ShadowkeyStep185EGLIncremental.sis)) { throw "SIS was not generated" }
-          $versionedSis = "stage/ShadowkeyStep185EGLIncremental-$env:GITHUB_RUN_ID.sis"
-          Copy-Item stage/ShadowkeyStep185EGLIncremental.sis $versionedSis
+          if (!(Test-Path stage/ShadowkeyStep185DynamicGLES.sis)) { throw "SIS was not generated" }
+          $versionedSis = "stage/ShadowkeyStep185DynamicGLES-$env:GITHUB_RUN_ID.sis"
+          Copy-Item stage/ShadowkeyStep185DynamicGLES.sis $versionedSis
           $hash = (Get-FileHash $versionedSis -Algorithm SHA256).Hash
           "SIS SHA256: $hash"
           "SIS bytes: $((Get-Item $versionedSis).Length)"
@@ -168,7 +168,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = "shadowkey-step185-sis-$env:GITHUB_RUN_ID"
-          $versionedSis = "stage/ShadowkeyStep185EGLIncremental-$env:GITHUB_RUN_ID.sis"
+          $versionedSis = "stage/ShadowkeyStep185DynamicGLES-$env:GITHUB_RUN_ID.sis"
           $hash = (Get-FileHash $versionedSis -Algorithm SHA256).Hash
           gh release create $tag $versionedSis --repo $env:GITHUB_REPOSITORY --title "Shadowkey Step185 dynamic GLES ordinal diagnostic SIS" --notes "Install on Nokia N95 / S60 3rd Edition FP1. Each center-key press advances one diagnostic stage. After the four EGL stages, stage 5 loads libgles_cm.dll and stages 6–14 resolve GLES ordinals 117, 118, 142, 146, 162, 194, 243, 449 and 556 individually. This diagnostic uses the known-working Step183 EGL pbuffer path. GLES is loaded with RLibrary and its nine export ordinals are resolved individually; no GLES function is called. SHA256: $hash"
           if ($LASTEXITCODE -ne 0) { throw "GitHub release publication failed" }
@@ -178,9 +178,9 @@ jobs:
         with:
           name: shadowkey-step185-egl-incremental
           path: |
-            stage/ShadowkeyStep185EGLIncremental-*.sis
-            stage/ShadowkeyStep185EGLIncremental.exe
-            stage/ShadowkeyStep185EGLIncremental.pkg
+            stage/ShadowkeyStep185DynamicGLES-*.sis
+            stage/ShadowkeyStep185DynamicGLES.exe
+            stage/ShadowkeyStep185DynamicGLES.pkg
             stage/epocrc.log
           if-no-files-found: warn
           retention-days: 90

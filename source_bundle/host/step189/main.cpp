@@ -153,7 +153,7 @@ static void DrawPropTriangle(TUint16* pixels, TInt stride, TInt width, TInt heig
         TReal inv=w0*a.invDepth+w1*b.invDepth+w2*c.invDepth;
         if(inv<=0.0) continue;
         TReal depth=1.0/inv;
-        if(depth>=wallDepth[x]||!model.texture) continue;
+        if(!model.texture) continue;
         TReal u=(w0*uz0+w1*uz1+w2*uz2)/inv,v=(w0*vz0+w1*vz1+w2*vz2)/inv;
         TInt tx=WrapTex((TInt)(u+0.5),model.textureWidth),ty=WrapTex((TInt)(v+0.5),model.textureHeight);
         TUint16 texel=model.texture[ty*model.textureWidth+tx];

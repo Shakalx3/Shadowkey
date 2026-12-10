@@ -960,3 +960,16 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - Build/SIS and on-device installation validation: pending.
 - Important: this stage includes actual wall and static-prop texture pixels in the executable payload; it is still not the complete Shadowkey resource set (NPCs, animation sets, sounds, music, and other levels are not included).
 - Next: verify ARMv5 compilation, inspect SIS size and release asset, then have the user test installation and textured rendering on the N95.
+
+
+### Textured Crypt3 SIS built and published
+
+- Final workflow run `48507669094` completed successfully; ARMv5 E32 compile and S60 FP1 SIS packaging succeeded.
+- Fresh application UID3: `0xE000BF09`.
+- Verified release tag: `shadowkey-crypt3-firstperson-sis-48507669094`.
+- Verified SIS asset: `ShadowkeyCrypt3-48507669094.sis` (52,964 bytes).
+- Direct download: https://github.com/Shakalx3/Shadowkey/releases/download/shadowkey-crypt3-firstperson-sis-48507669094/ShadowkeyCrypt3-48507669094.sis
+- SHA-256: `43da5677ee36b210681a1e3e51c41193ea1a86900d00b596b0a8d443231840e1`.
+- Build and publication are verified. The user's previous installation failure is not proven resolved until this fresh-UID SIS is installed on the physical N95.
+- This build embeds Crypt3's exported 64x64 wall atlas and the seven static prop model textures; floor and ceiling remain flat. NPC models, animations, audio and other levels are not included.
+- Next: user tests installation and confirms wall/prop texture appearance and frame rate on the Nokia N95.

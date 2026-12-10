@@ -533,3 +533,29 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - Direct download: https://github.com/Shakalx3/Shadowkey/releases/download/shadowkey-step184-sis-48474902217/ShadowkeyStep184GLESTriangle-48474902217.sis
 - SHA-256: `891ccba0d49721f7d39a6510ae01d9636e7c4ea22a6ea76822fbf39a7103aed1`; matches the packaging job log and GitHub release asset digest.
 - Physical-device test pending. This is a pbuffer/off-screen GLES test; even a successful result proves GLES rendering/readback works, not yet that the native display surface is solved or that the GPU rather than a software fallback performed the rendering.
+
+
+## 2026-12-10 — Step184 startup failure and Step185 dynamic GLES lookup
+
+### Step184 physical-device result
+
+- User installed Step184 and reported that Symbian displays **“Feature not supported”** before the application opens. The application therefore fails during launch, before the GDI interface or any diagnostic keypress.
+- Step184 added static imports for nine GLES functions to the combined `libgles_cm.dll` import proxy. Step183, which imports only the EGL functions used by the pbuffer path, is confirmed working through `eglMakeCurrent` on the same RM-320.
+- Leading hypothesis: one or more additional static GLES imports/ordinals are not accepted by the device loader. This is not yet proven; Step184 does not identify which import caused the startup rejection.
+
+### Step185 — dynamic library and export lookup diagnostic
+
+- Added `source_bundle/host/step185/` and workflow `.github/workflows/step185-dynamic-gles.yml`.
+- Retained only the Step183-proven EGL static imports. Added `RLibrary::Load("libgles_cm.dll")` after the four successful EGL pbuffer stages.
+- After DLL load, each GLES ordinal is resolved separately with `RLibrary::Lookup`: 117, 118, 142, 146, 162, 194, 243, 449 and 556. No GLES function is called in this diagnostic, so a missing export can be reported without invoking an unknown function address.
+- Center-key stages: 1–4 repeat the known-good EGL pbuffer sequence; 5 loads the GLES DLL; 6–14 resolve the nine GLES exports in the order listed above. A red result means the DLL load or current ordinal lookup failed; the precise stage identifies which one. A crash must be reported separately.
+- New application UID3: `0xE000BF04`. The source/workflow head used for the final build is `5989ec65302059a7bfdb96f529fb7bc6df346a65`.
+- GitHub Actions run `48475967924` completed with conclusion **success**. Both `build-e32` and `package-sis` jobs succeeded:
+  https://github.com/Shakalx3/Shadowkey/actions/runs/48475967924
+- Verified release: https://github.com/Shakalx3/Shadowkey/releases/tag/shadowkey-step185-sis-48475967924
+- Verified installer: `ShadowkeyStep185DynamicGLES-48475967924.sis`, 27,760 bytes, state `uploaded`.
+- Direct download:
+  https://github.com/Shakalx3/Shadowkey/releases/download/shadowkey-step185-sis-48475967924/ShadowkeyStep185DynamicGLES-48475967924.sis
+- SHA-256: `fcf8d4bd92f94006e0aca5f0e0603636c5f8082a2919022ab1d12c90cc7fc724`; matches the packaging job log and GitHub release asset digest.
+- **Physical-device test pending.** This build tests library loading and export lookup only. It does not call GLES, draw a triangle, prove GPU acceleration, or validate the native-window EGL surface.
+- Next: install Step185 on the RM-320 and press the center key one stage at a time. Report the last indicator color or the exact stage that fails. If all nine exports resolve, test one GLES call in a separate incremental build.

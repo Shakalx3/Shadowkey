@@ -56,10 +56,6 @@ jobs:
           test -s source_bundle/host/step189/crypt3_prop_data.h
           cat source_bundle/host/step189/crypt3_prop_manifest.json
           mkdir -p source_bundle/host/step189
-          cp source_bundle/host/step165/model_data.h source_bundle/host/step189/model_data.h
-          cp source_bundle/host/step165/model_manifest.json source_bundle/host/step189/model_manifest.json
-          test -s source_bundle/host/step189/model_data.h
-          cat source_bundle/host/step189/model_manifest.json
 
       - name: Configure and compile ARMv5 E32 application
         shell: bash

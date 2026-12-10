@@ -686,3 +686,14 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - Direct download: https://github.com/Shakalx3/Shadowkey/releases/download/shadowkey-step190-sis-48486961079/ShadowkeyStep190GLESScene-48486961079.sis
 - Physical N95 test pending. Expected visible output is a dark blue background with a bright green GLES triangle. If it appears, actual GLES calls and pbuffer readback work; if the app exits/crashes or shows the error screen, the export ABI or pbuffer setup still needs correction.
 - Next: use the device result to validate the core function mapping. Then move the existing goblin mesh/texture and a true textured stone-room mesh into GLES, initially retaining pbuffer readback until a native window surface is separately proven. Query `GL_RENDERER` before making any hardware-acceleration claim.
+
+
+## 2026-12-10 — Step190 physical-device failure: full handset freeze
+
+- User tested the published Step190 GLES command-execution SIS on the physical Nokia N95 RM-320.
+- Device result: the application/test hard-freezes the phone (user wording: “Намертво вешает телефон”). This is more severe than a normal application exit or a visible Symbian error screen.
+- Step190 is quarantined: do not ask the user to repeat the test and do not use this build as a base for further device testing.
+- The result disproves the assumption that the Step190 ordinal/signature set is safe to invoke on the target firmware. The exact failing call is not identified because the test makes a sequence of dynamically resolved GLES calls without per-call checkpoints.
+- Highest-risk area is the unverified RLibrary::Lookup ordinal-to-function mapping and associated function-pointer ABI. A non-null lookup does not prove that the address is the named GLES function; invoking a mismatched entry can corrupt execution or hang the device. Pbuffer allocation/readback size and EGL teardown are additional areas to audit, but are not established causes.
+- Preserve Step183/Step187 as the last known-good EGL/library diagnostic baselines and Step189 as the known GDI/software-renderer scene baseline. Do not modify those baselines.
+- Next: audit the exact N95 RM-320 GLES export table/API definitions; isolate any future GLES call behind one verified function and a bounded diagnostic checkpoint. Until then continue from the software renderer and optimize it independently.

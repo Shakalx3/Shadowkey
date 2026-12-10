@@ -795,3 +795,15 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - Expected impact: modest but low-risk reduction in per-frame overhead; actual gain must be measured on the N95. No FPS improvement is claimed before device testing.
 - Next optimization candidates after this baseline: profile/replace per-pixel perspective division with span/block stepping; consider fixed-point depth/edge arithmetic; reduce overdraw and invisible-face work only after validating winding/culling.
 - Build, SIS publication, and physical-device validation: pending.
+
+
+## Step200 — compact 16-bit depth buffer (2026-12-10)
+- User tested Step199 and reported no measurable improvement: approximately 6–7 FPS, versus 7 FPS before. Step199's scratch-buffer reuse is retained as a safe baseline but did not materially reduce the dominant cost.
+- Optimization pass 2 reduces depth-buffer bandwidth and memory footprint:
+  - Replaced the per-pixel `TReal` depth buffer (8 bytes per pixel on this target) with a `TUint16` quantized reciprocal-depth buffer (2 bytes per pixel).
+  - Quantization uses `depthKey = round(invDepth * 20000)`; the current camera near plane (0.7) yields a maximum expected key around 28,572, safely within 16 bits.
+  - Depth buffer allocation and clearing now use one quarter of the previous memory; per-pixel depth comparisons/stores use integers.
+  - Transparent texels still do not update depth; perspective-correct texture coordinates and geometry interpolation are unchanged.
+- This is a deliberate precision/performance tradeoff. Close coplanar surfaces may quantize to equal depth; inspect the goblin for missing/flickering surfaces on device. No FPS gain is claimed until measured.
+- Source commit: `b19812cca5ece7074920d54316e8a2d5621db8c3`.
+- Step199 result: no measurable FPS improvement. Step200 build and device validation pending.

@@ -13,13 +13,13 @@ void DrawDigit(CWindowGc*g,int x,int y,int digit){
  static const TUint8 masks[]={0x3f,0x06,0x5b,0x4f,0x66,0x6d,0x7d,0x07,0x7f,0x6f};
  const TUint8 m=(digit>=0&&digit<=9)?masks[digit]:0;
  const TUint32 white=0x00ffffff;
- if(m&0x01)Fill(g,{x+2,y,x+6,y+2},white);
- if(m&0x02)Fill(g,{x+6,y+1,x+8,y+7},white);
- if(m&0x04)Fill(g,{x+6,y+8,x+8,y+14},white);
- if(m&0x08)Fill(g,{x+2,y+14,x+6,y+16},white);
- if(m&0x10)Fill(g,{x,y+8,x+2,y+14},white);
- if(m&0x20)Fill(g,{x,y+1,x+2,y+7},white);
- if(m&0x40)Fill(g,{x+2,y+7,x+6,y+9},white);
+ if(m&0x01)Fill(g,{x+2,y,4,2},white);
+ if(m&0x02)Fill(g,{x+6,y+1,2,6},white);
+ if(m&0x04)Fill(g,{x+6,y+8,2,6},white);
+ if(m&0x08)Fill(g,{x+2,y+14,4,2},white);
+ if(m&0x10)Fill(g,{x,y+8,2,6},white);
+ if(m&0x20)Fill(g,{x,y+1,2,6},white);
+ if(m&0x40)Fill(g,{x+2,y+7,4,2},white);
 }
 void DrawStageNumber(CWindowGc*g,const Rect&r,int stage){
  int value=stage>=0?stage:80+(-stage);

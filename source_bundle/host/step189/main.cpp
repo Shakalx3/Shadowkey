@@ -372,30 +372,65 @@ static void DrawTexturedModel(CFbsBitmap& aBitmap, const TModelData& aModel,
         TReal u1z=u1*p1.iInvDepth, v1z=v1*p1.iInvDepth;
         TReal u2z=u2*p2.iInvDepth, v2z=v2*p2.iInvDepth;
 
+        // Evaluate barycentric coordinates once at the first pixel center,
+        // then step them across rows and columns. This removes the per-pixel
+        // cross products and divisions from the old bounding-box loop.
+        const TReal invArea=1.0/area;
+        const TReal w0dx=(y1-y2)*invArea;
+        const TReal w0dy=(x2-x1)*invArea;
+        const TReal w1dx=(y2-y0)*invArea;
+        const TReal w1dy=(x0-x2)*invArea;
+        const TReal startX=minX+0.5;
+        const TReal startY=minY+0.5;
+        TReal rowW0=((x1-startX)*(y2-startY)-(y1-startY)*(x2-startX))*invArea;
+        TReal rowW1=((x2-startX)*(y0-startY)-(y2-startY)*(x0-startX))*invArea;
+        const TReal invDepthDx=w0dx*p0.iInvDepth+w1dx*p1.iInvDepth-(w0dx+w1dx)*p2.iInvDepth;
+        const TReal invDepthDy=w0dy*p0.iInvDepth+w1dy*p1.iInvDepth-(w0dy+w1dy)*p2.iInvDepth;
+        const TReal uozDx=w0dx*u0z+w1dx*u1z-(w0dx+w1dx)*u2z;
+        const TReal vozDx=w0dx*v0z+w1dx*v1z-(w0dx+w1dx)*v2z;
+        const TReal uozDy=w0dy*u0z+w1dy*u1z-(w0dy+w1dy)*u2z;
+        const TReal vozDy=w0dy*v0z+w1dy*v1z-(w0dy+w1dy)*v2z;
         for (TInt y=minY;y<=maxY;++y)
+            {
+            TReal w0=rowW0;
+            TReal w1=rowW1;
+            TReal invDepthRow=(w0*p0.iInvDepth+w1*p1.iInvDepth+(1.0-w0-w1)*p2.iInvDepth);
+            TReal uozRow=w0*u0z+w1*u1z+(1.0-w0-w1)*u2z;
+            TReal vozRow=w0*v0z+w1*v1z+(1.0-w0-w1)*v2z;
+            TReal invDepth=invDepthRow;
+            TReal uoz=uozRow;
+            TReal voz=vozRow;
+            TInt index=y*stride+minX;
             for (TInt x=minX;x<=maxX;++x)
                 {
-                TReal px=x+0.5, py=y+0.5;
-                TReal w0=((x1-px)*(y2-py)-(y1-py)*(x2-px))/area;
-                TReal w1=((x2-px)*(y0-py)-(y2-py)*(x0-px))/area;
                 TReal w2=1.0-w0-w1;
-                if (w0 < -0.001 || w1 < -0.001 || w2 < -0.001) continue;
-                TReal invDepth=w0*p0.iInvDepth+w1*p1.iInvDepth+w2*p2.iInvDepth;
-                TInt index=y*stride+x;
-                if (invDepth <= depth[index]) continue;
-
-                TReal u=(w0*u0z+w1*u1z+w2*u2z)/invDepth;
-                TReal v=(w0*v0z+w1*v1z+w2*v2z)/invDepth;
-                TInt tx=WrapTextureCoordinate((TInt)(u+0.5),aModel.textureWidth);
-                TInt ty=WrapTextureCoordinate((TInt)(v+0.5),aModel.textureHeight);
-                TUint16 texel=aModel.texture[ty*aModel.textureWidth+tx];
-                // 0xF0F is the source format's transparent RGB444 key.
-                // Transparent texels do not write depth, preserving any
-                // geometry visible behind holes in the source texture.
-                if (texel == 0x0F0F) continue;
-                pixels[index]=Convert444To565(texel);
-                depth[index]=invDepth;
+                if (w0 >= -0.001 && w1 >= -0.001 && w2 >= -0.001 &&
+                    invDepth > depth[index])
+                    {
+                    // One reciprocal serves both perspective-correct UVs.
+                    const TReal reciprocal=1.0/invDepth;
+                    TReal u=uoz*reciprocal;
+                    TReal v=voz*reciprocal;
+                    TInt tx=WrapTextureCoordinate((TInt)(u+0.5),aModel.textureWidth);
+                    TInt ty=WrapTextureCoordinate((TInt)(v+0.5),aModel.textureHeight);
+                    TUint16 texel=aModel.texture[ty*aModel.textureWidth+tx];
+                    // Preserve transparent texels and their existing depth.
+                    if (texel != 0x0F0F)
+                        {
+                        pixels[index]=Convert444To565(texel);
+                        depth[index]=invDepth;
+                        }
+                    }
+                w0+=w0dx;
+                w1+=w1dx;
+                invDepth+=invDepthDx;
+                uoz+=uozDx;
+                voz+=vozDx;
+                ++index;
                 }
+            rowW0+=w0dy;
+            rowW1+=w1dy;
+            }
         }
     aBitmap.UnlockHeap(ETrue);
     User::Free(depth);

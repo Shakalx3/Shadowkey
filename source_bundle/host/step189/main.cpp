@@ -365,7 +365,7 @@ static void DrawFpsOverlay(TUint16* pixels, TInt stride, TInt width,
 static void DrawTexturedModel(CFbsBitmap& aBitmap, const TModelData& aModel,
                                TInt aWidth, TInt aHeight,
                                TReal aSinYaw, TReal aCosYaw, TReal aAnimationPosition,
-                               TInt aFps, TProjectedPoint* projected, TReal* depth)
+                               TInt aFps, TProjectedPoint* projected, TUint16* depth)
     {
     if (aModel.vertexCount <= 0 || aModel.vertexCount > 2048 ||
         aModel.faceCount <= 0 || aModel.faceCount > 8192 ||
@@ -408,7 +408,7 @@ static void DrawTexturedModel(CFbsBitmap& aBitmap, const TModelData& aModel,
         for (TInt x=0;x<aWidth;++x)
             {
             pixels[row+x]=0x0841;
-            depth[row+x]=0.002;
+            depth[row+x]=0;
             }
         }
 
@@ -473,8 +473,12 @@ static void DrawTexturedModel(CFbsBitmap& aBitmap, const TModelData& aModel,
             for (TInt x=minX;x<=maxX;++x)
                 {
                 TReal w2=1.0-w0-w1;
+                // Quantized reciprocal depth keeps the z-buffer in 16 bits.
+                // The range covers the current camera near plane (0.7 units)
+                // with enough precision for this small mobile scene.
+                TInt depthKey=(TInt)(invDepth*20000.0+0.5);
                 if (w0 >= -0.001 && w1 >= -0.001 && w2 >= -0.001 &&
-                    invDepth > depth[index])
+                    depthKey > depth[index])
                     {
                     // One reciprocal serves both perspective-correct UVs.
                     const TReal reciprocal=1.0/invDepth;
@@ -487,7 +491,7 @@ static void DrawTexturedModel(CFbsBitmap& aBitmap, const TModelData& aModel,
                     if (texel != 0x0F0F)
                         {
                         pixels[index]=Convert444To565(texel);
-                        depth[index]=invDepth;
+                        depth[index]=(TUint16)Min(depthKey,65535);
                         }
                     }
                 w0+=w0dx;
@@ -570,8 +574,8 @@ static TInt RunViewer()
                         {
                         projected = static_cast<TProjectedPoint*>(
                             User::Alloc(sizeof(TProjectedPoint)*KModels[0].vertexCount));
-                        depth = static_cast<TReal*>(
-                            User::Alloc(sizeof(TReal)*stride*size.iHeight));
+                        depth = static_cast<TUint16*>(
+                            User::Alloc(sizeof(TUint16)*stride*size.iHeight));
                         if (!projected || !depth)
                             error = KErrNoMemory;
                         }

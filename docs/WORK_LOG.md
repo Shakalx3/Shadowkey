@@ -887,3 +887,29 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - Corrected workflow run `48502405311`: export step succeeded, ARMv5 E32 compile succeeded, and the manifest reports exactly 7 prop meshes and 20 placements. Run URL: https://github.com/Shakalx3/Shadowkey/actions/runs/48502405311
 - This is an extraction/build validation only. The generated prop data is not yet connected to the renderer; no new dungeon scene or fog-of-war/draw-distance behavior is claimed, and the SIS from this workflow must not be presented as the dungeon test.
 - Next: integrate the original Crypt3 grid as dungeon geometry, place the 20 extracted meshes in world coordinates, add a configurable far clip with Silent Hill-style distance fog, and cull props beyond that distance. Validate camera/world axes and yaw using a fixed test view before adding player movement. Preserve Step205 as the visual/performance baseline.
+
+
+## 2026-12-10 — Crypt3 first-person test scene replaces the diagnostic room
+
+- User clarified that the first installer must already contain Crypt3; a separate empty-scene control test is not useful.
+- User explicitly approved omitting floor and ceiling textures to reduce N95 workload.
+- Updated `tools/export_native_crypt3_level.py` with `--no-texture`. In this mode it exports only the original 128×128 walkability mask and does not decode or emit any texture pixels.
+- Replaced the procedural-room/goblin diagnostic frame in `source_bundle/host/step189/main.cpp` with a first-person DDA raycaster driven by the original Crypt3 walkability grid:
+  - spawn near the first point in `Crypt3.pth` (108.40, 69.70), facing toward the second route point;
+  - Up/Down move forward/backward;
+  - Left/Right turn the view;
+  - movement is checked against the original grid's field0 walkability mask;
+  - wall columns use flat RGB565 colors and inexpensive distance fog;
+  - ceiling and floor are flat fills; no floor/ceiling/wall texture sampling is used;
+  - Escape/Backspace exits.
+- Updated `.github/workflows/step189-dungeon-scene.yml` to export the Crypt3 grid in texture-free mode before the ARMv5 build. The existing prop exporter still runs and produces the original static prop geometry/placement data for the next integration pass.
+- Source commits:
+  - texture-free grid exporter: `45cd4e075cb8377fa0b6df581c3c79aa85e590ad`
+  - omit zero-length texture array: `f28d62fe69804358e6a8c938791206471a23fe97`
+  - first-person Crypt3 renderer: `c42aff71c1ef6ac2c8916bd155fd0074827d56a8`
+  - workflow integration: `7ee74cb7ffb1c3ffd30721f7cc112e1ee895eac9`
+- ARMv5/SIS workflow run triggered on the final workflow commit: `48503682193`.
+  - At log time: build job was still in progress; compilation, SIS packaging, and release are not yet verified.
+- Important limitation: this first pass renders the original grid as flat-color walls; it does not yet draw the extracted 3D prop meshes or reconstruct the original polygonal ceiling/floor. The prop data is exported but not yet integrated into the renderer.
+- Physical Nokia N95 validation is pending. CI success, if achieved, will not prove correct spawn orientation, collision feel, key handling, or acceptable FPS on-device.
+- Next: verify run `48503682193`; fix any build issues; then integrate nearby original static prop meshes with camera-distance culling before declaring the Crypt3 test scene ready.

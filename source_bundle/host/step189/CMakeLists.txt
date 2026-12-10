@@ -1,13 +1,13 @@
 cmake_minimum_required(VERSION 3.28)
-project(ShadowkeyStep189Scene LANGUAGES CXX ASM)
+project(ShadowkeyCrypt3Explorer LANGUAGES CXX ASM)
 
 include(SymbianApp)
 
-symbian_add_executable(ShadowkeyStep189Scene main.cpp)
-target_compile_options(ShadowkeyStep189Scene PRIVATE -fno-exceptions -fno-rtti -fno-builtin)
-target_link_libraries(ShadowkeyStep189Scene PRIVATE
+symbian_add_executable(ShadowkeyCrypt3Explorer main.cpp)
+target_compile_options(ShadowkeyCrypt3Explorer PRIVATE -fno-exceptions -fno-rtti -fno-builtin)
+target_link_libraries(ShadowkeyCrypt3Explorer PRIVATE
     Symbian::WindowServer
     Symbian::Gdi
     Symbian::BitmapGdi
     Symbian::FontStore)
-symbian_publish_executable(ShadowkeyStep189Scene UID3 0xE000BF0A)
+symbian_publish_executable(ShadowkeyCrypt3Explorer UID3 0xE000BF0B)

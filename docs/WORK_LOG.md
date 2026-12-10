@@ -782,3 +782,16 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - Kept the Step197 render loop, animation rate (0.9 source frames per 40Hz update), and completed-redraw FPS measurement unchanged.
 - Changed only the framebuffer overlay: added a small opaque black backing panel and bright green RGB565 glyphs, positioned at the upper-left corner for contrast.
 - Build is triggered by commit c50187f14814296277c69de2b2dc56f08da29435; installer publication is pending CI.
+
+
+## Step199 — CPU renderer scratch-buffer reuse (2026-12-10)
+- User tested Step198 and reported a measured peak of approximately 7 FPS on the Nokia N95. This is the first device-side FPS baseline; the 40 Hz timer is only a requested update cadence, not achieved performance.
+- Optimization pass 1 targets avoidable heap and memory-bandwidth overhead without changing rendering output or animation playback:
+  - Moved projected-vertex and depth-buffer allocations out of `DrawTexturedModel`; both scratch buffers are now allocated once for the viewer session and reused for every frame.
+  - Removed per-frame `User::Alloc/User::Free` calls, reducing allocator work and heap fragmentation risk.
+  - Changed framebuffer/depth initialization to touch only visible pixels (`aWidth`) rather than the full scanline stride, avoiding writes to unused row padding.
+  - Kept the same floating-point projection, perspective-correct UV mapping, depth test, texture sampling, FPS measurement, 40 Hz timer request, and 0.9 source-frame animation increment. No GLES changes.
+- Source commit: `6d70a591f80dc3f7135c4c692f693fe0e911b8bf`.
+- Expected impact: modest but low-risk reduction in per-frame overhead; actual gain must be measured on the N95. No FPS improvement is claimed before device testing.
+- Next optimization candidates after this baseline: profile/replace per-pixel perspective division with span/block stepping; consider fixed-point depth/edge arithmetic; reduce overdraw and invisible-face work only after validating winding/culling.
+- Build, SIS publication, and physical-device validation: pending.

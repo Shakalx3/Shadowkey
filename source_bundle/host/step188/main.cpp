@@ -1,0 +1,539 @@
+#include <e32base.h>
+#include <e32math.h>
+#include <gdi.h>
+#include <fbs.h>
+#include <w32std.h>
+#include "model_data.h"
+
+// Step188: first real-time 3D scene, using the validated goblin mesh renderer and a procedural dungeon room.
+
+struct TProjectedPoint
+    {
+    TPoint iPoint;
+    // Reciprocal camera depth: larger values are closer to the camera.
+    TReal iInvDepth;
+    };
+
+static void CalculateModelBounds(const TModelData& aModel, TReal& aCenterX,
+                                 TReal& aCenterY, TReal& aCenterZ,
+                                 TReal& aScale)
+    {
+    TInt minX = aModel.vertices[0].x, maxX = minX;
+    TInt minY = aModel.vertices[0].y, maxY = minY;
+    TInt minZ = aModel.vertices[0].z, maxZ = minZ;
+    for (TInt i = 1; i < aModel.vertexCount; ++i)
+        {
+        const TModelVertex& v = aModel.vertices[i];
+        if (v.x < minX) minX = v.x;
+        if (v.x > maxX) maxX = v.x;
+        if (v.y < minY) minY = v.y;
+        if (v.y > maxY) maxY = v.y;
+        if (v.z < minZ) minZ = v.z;
+        if (v.z > maxZ) maxZ = v.z;
+        }
+    aCenterX = (minX + maxX) / 512.0;
+    aCenterY = (minY + maxY) / 512.0;
+    aCenterZ = (minZ + maxZ) / 512.0;
+    TReal sx = (maxX - minX) / 256.0;
+    TReal sy = (maxY - minY) / 256.0;
+    TReal sz = (maxZ - minZ) / 256.0;
+    TReal span = sx;
+    if (sy > span) span = sy;
+    if (sz > span) span = sz;
+    if (span < 0.01) span = 1.0;
+    aScale = 1.8 / span;
+    }
+
+static void ProjectModel(const TModelData& aModel, const TModelVertex* aVertices, TProjectedPoint* aOut,
+                         TReal aCX, TReal aCY, TReal aCZ, TReal aScale,
+                         TInt aWidth, TInt aHeight, TReal aSinYaw, TReal aCosYaw)
+    {
+    const TReal focal = (aWidth < aHeight ? aWidth : aHeight) * 1.05;
+    for (TInt i = 0; i < aModel.vertexCount; ++i)
+        {
+        TReal x = (aVertices[i].x / 256.0 - aCX) * aScale;
+        TReal y = (aVertices[i].y / 256.0 - aCY) * aScale;
+        TReal z = (aVertices[i].z / 256.0 - aCZ) * aScale;
+        // Rotate the model around its vertical axis before applying the camera angle.
+        TReal modelX = x * aCosYaw + z * aSinYaw;
+        TReal modelZ = -x * aSinYaw + z * aCosYaw;
+        TReal rx = modelX * 0.8660254 + modelZ * 0.5;
+        TReal rz = -modelX * 0.5 + modelZ * 0.8660254;
+        TReal ry = y * 0.9063078 - rz * 0.4226183;
+        TReal rz2 = y * 0.4226183 + rz * 0.9063078;
+        TReal depth = rz2 + 3.6;
+        if (depth < 0.7) depth = 0.7;
+        TReal f = focal / depth;
+        aOut[i].iPoint = TPoint(aWidth / 2 + (TInt)(rx * f),
+                                aHeight / 2 - (TInt)(ry * f));
+        aOut[i].iInvDepth = 1.0 / depth;
+        }
+    }
+
+static TInt ClampInt(TInt aValue, TInt aMin, TInt aMax)
+    {
+    if (aValue < aMin) return aMin;
+    if (aValue > aMax) return aMax;
+    return aValue;
+    }
+
+static TUint16 Convert444To565(TUint16 aPixel)
+    {
+    TInt r = (aPixel >> 8) & 15;
+    TInt g = (aPixel >> 4) & 15;
+    TInt b = aPixel & 15;
+    return (TUint16)(((r << 1 | r >> 3) << 11) |
+                     ((g << 2 | g >> 2) << 5) |
+                     (b << 1 | b >> 3));
+    }
+
+static TInt WrapTextureCoordinate(TInt aCoordinate, TInt aSize)
+    {
+    if (aSize <= 0) return 0;
+    TInt result = aCoordinate % aSize;
+    if (result < 0) result += aSize;
+    return result;
+    }
+
+// Fixed-function software scene backdrop: a small dungeon room around the
+// validated goblin mesh. The background depth is deliberately very small so
+// the existing perspective-correct model rasterizer draws the NPC in front.
+static TPoint ProjectScenePoint(TReal x, TReal y, TReal z,
+                                TInt width, TInt height)
+    {
+    TReal rx = x * 0.8660254 + z * 0.5;
+    TReal rz = -x * 0.5 + z * 0.8660254;
+    TReal ry = y * 0.9063078 - rz * 0.4226183;
+    TReal rz2 = y * 0.4226183 + rz * 0.9063078;
+    TReal depth = rz2 + 3.6;
+    if (depth < 0.7) depth = 0.7;
+    TReal focal = (width < height ? width : height) * 1.05;
+    TReal f = focal / depth;
+    return TPoint(width / 2 + (TInt)(rx * f),
+                  height / 2 - (TInt)(ry * f));
+    }
+
+static void DrawSceneLine(TUint16* pixels, TInt stride,
+                          TInt width, TInt height,
+                          const TPoint& a, const TPoint& b,
+                          TUint16 color)
+    {
+    TInt x0=a.iX, y0=a.iY, x1=b.iX, y1=b.iY;
+    TInt dx=Abs(x1-x0), sx=(x0<x1?1:-1);
+    TInt dy=-Abs(y1-y0), sy=(y0<y1?1:-1);
+    TInt err=dx+dy;
+    for (;;)
+        {
+        if (x0>=0 && x0<width && y0>=0 && y0<height)
+            pixels[y0*stride+x0]=color;
+        if (x0==x1 && y0==y1) break;
+        TInt e2=2*err;
+        if (e2>=dy) { err+=dy; x0+=sx; }
+        if (e2<=dx) { err+=dx; y0+=sy; }
+        }
+    }
+
+static void DrawDungeonBackdrop(TUint16* pixels, TInt stride,
+                                TInt width, TInt height)
+    {
+    const TReal floorY = -1.02;
+    // Floor tiles: longitudinal seams and cross seams converge toward the
+    // rear wall, giving a clear perspective cue without extra mesh memory.
+    for (TInt x=-5; x<=5; ++x)
+        {
+        TPoint a=ProjectScenePoint(x,floorY,-1.5,width,height);
+        TPoint b=ProjectScenePoint(x,floorY,7.5,width,height);
+        DrawSceneLine(pixels,stride,width,height,a,b,0x39C7);
+        }
+    for (TInt z=-1; z<=7; ++z)
+        {
+        TPoint a=ProjectScenePoint(-5,floorY,z,width,height);
+        TPoint b=ProjectScenePoint(5,floorY,z,width,height);
+        DrawSceneLine(pixels,stride,width,height,a,b,0x2945);
+        }
+
+    // Low stone side walls and a rear wall frame the NPC.
+    for (TInt side=-1; side<=1; side+=2)
+        {
+        TInt x=side*5;
+        for (TInt z=-1; z<=7; z+=2)
+            {
+            TPoint a=ProjectScenePoint(x,floorY,z,width,height);
+            TPoint b=ProjectScenePoint(x,2.25,z,width,height);
+            DrawSceneLine(pixels,stride,width,height,a,b,0x4208);
+            }
+        for (TInt y=0; y<=2; ++y)
+            {
+            TPoint a=ProjectScenePoint(x,y,-1.5,width,height);
+            TPoint b=ProjectScenePoint(x,y,7.5,width,height);
+            DrawSceneLine(pixels,stride,width,height,a,b,0x2104);
+            }
+        }
+    for (TInt y=0; y<=2; ++y)
+        {
+        TPoint a=ProjectScenePoint(-5,y,7.5,width,height);
+        TPoint b=ProjectScenePoint(5,y,7.5,width,height);
+        DrawSceneLine(pixels,stride,width,height,a,b,0x3186);
+        }
+    for (TInt x=-5; x<=5; ++x)
+        {
+        TPoint a=ProjectScenePoint(x,floorY,7.5,width,height);
+        TPoint b=ProjectScenePoint(x,2.25,7.5,width,height);
+        DrawSceneLine(pixels,stride,width,height,a,b,0x2945);
+        }
+    }
+
+static void RasterizeDepthTriangle(TReal* aDepth, TInt aWidth, TInt aHeight,
+                                     TInt aStride, const TProjectedPoint& p0,
+                                     const TProjectedPoint& p1,
+                                     const TProjectedPoint& p2)
+    {
+    TInt x0=p0.iPoint.iX, y0=p0.iPoint.iY;
+    TInt x1=p1.iPoint.iX, y1=p1.iPoint.iY;
+    TInt x2=p2.iPoint.iX, y2=p2.iPoint.iY;
+    TReal area=(TReal)(x1-x0)*(y2-y0)-(TReal)(y1-y0)*(x2-x0);
+    if (Abs((TInt)area) < 1) return;
+    TInt minX=ClampInt(Min(x0,Min(x1,x2)),0,aWidth-1);
+    TInt maxX=ClampInt(Max(x0,Max(x1,x2)),0,aWidth-1);
+    TInt minY=ClampInt(Min(y0,Min(y1,y2)),0,aHeight-1);
+    TInt maxY=ClampInt(Max(y0,Max(y1,y2)),0,aHeight-1);
+    for (TInt y=minY; y<=maxY; ++y)
+        for (TInt x=minX; x<=maxX; ++x)
+            {
+            TReal px=x+0.5, py=y+0.5;
+            TReal w0=((x1-px)*(y2-py)-(y1-py)*(x2-px))/area;
+            TReal w1=((x2-px)*(y0-py)-(y2-py)*(x0-px))/area;
+            TReal w2=1.0-w0-w1;
+            if (w0 < -0.001 || w1 < -0.001 || w2 < -0.001) continue;
+            TReal invDepth=w0*p0.iInvDepth+w1*p1.iInvDepth+w2*p2.iInvDepth;
+            TInt index=y*aStride+x;
+            if (invDepth > aDepth[index]) aDepth[index]=invDepth;
+            }
+    }
+
+static void DrawDepthLine(TUint16* aPixels, const TReal* aDepth,
+                          TInt aStride, TInt aWidth, TInt aHeight,
+                          const TProjectedPoint& p0, const TProjectedPoint& p1)
+    {
+    TInt x0=p0.iPoint.iX, y0=p0.iPoint.iY;
+    TInt x1=p1.iPoint.iX, y1=p1.iPoint.iY;
+    TInt dx=Abs(x1-x0), sx=(x0<x1?1:-1);
+    TInt dy=-Abs(y1-y0), sy=(y0<y1?1:-1);
+    TInt err=dx+dy;
+    TInt steps=Max(dx,-dy);
+    TInt step=0;
+    for (;;)
+        {
+        if (x0>=0 && x0<aWidth && y0>=0 && y0<aHeight)
+            {
+            TReal t=(steps>0?(TReal)step/steps:0.0);
+            TReal invDepth=p0.iInvDepth+(p1.iInvDepth-p0.iInvDepth)*t;
+            TInt index=y0*aStride+x0;
+            // Small tolerance keeps shared triangle edges stable despite
+            // integer pixel rounding during depth rasterization.
+            if (invDepth+0.012 >= aDepth[index])
+                aPixels[index]=0xFFFF;
+            }
+        if (x0==x1 && y0==y1) break;
+        TInt e2=2*err;
+        if (e2>=dy) { err+=dy; x0+=sx; }
+        if (e2<=dx) { err+=dx; y0+=sy; }
+        ++step;
+        }
+    }
+
+static TInt ProjectedFaceFacing(const TModelFace& aFace,
+                                    const TProjectedPoint* aProjected,
+                                    TInt aVertexCount)
+    {
+    if (aFace.a < 0 || aFace.b < 0 || aFace.c < 0 ||
+        aFace.a >= aVertexCount || aFace.b >= aVertexCount ||
+        aFace.c >= aVertexCount) return 0;
+    TInt x0=aProjected[aFace.a].iPoint.iX;
+    TInt y0=aProjected[aFace.a].iPoint.iY;
+    TInt x1=aProjected[aFace.b].iPoint.iX;
+    TInt y1=aProjected[aFace.b].iPoint.iY;
+    TInt x2=aProjected[aFace.c].iPoint.iX;
+    TInt y2=aProjected[aFace.c].iPoint.iY;
+    TInt64 area = (TInt64)(x1-x0)*(y2-y0) - (TInt64)(y1-y0)*(x2-x0);
+    if (area > 0) return 1;
+    if (area < 0) return -1;
+    return 0;
+    }
+
+static TBool FacesShareEdge(const TModelFace& a, const TModelFace& b,
+                            TInt v0, TInt v1)
+    {
+    TInt matches = 0;
+    TInt av[3] = {a.a, a.b, a.c};
+    TInt bv[3] = {b.a, b.b, b.c};
+    TBool has0 = EFalse, has1 = EFalse;
+    for (TInt i=0; i<3; ++i)
+        {
+        if (av[i] == v0) has0 = ETrue;
+        if (av[i] == v1) has1 = ETrue;
+        }
+    if (!has0 || !has1) return EFalse;
+    for (TInt i=0; i<3; ++i)
+        for (TInt k=0; k<3; ++k)
+            if (bv[k] == av[i]) ++matches;
+    return (matches >= 2);
+    }
+
+static void DrawTexturedModel(CFbsBitmap& aBitmap, const TModelData& aModel,
+                               TInt aWidth, TInt aHeight,
+                               TReal aSinYaw, TReal aCosYaw, TInt aAnimationFrame)
+    {
+    if (aModel.vertexCount <= 0 || aModel.vertexCount > 2048 ||
+        aModel.faceCount <= 0 || aModel.faceCount > 8192 ||
+        aModel.textureWidth <= 0 || aModel.textureHeight <= 0 ||
+        aWidth <= 0 || aHeight <= 0) return;
+    TReal cx=0.0, cy=0.0, cz=0.0, scale=1.0;
+    CalculateModelBounds(aModel,cx,cy,cz,scale);
+    TProjectedPoint* projected=static_cast<TProjectedPoint*>(
+        User::Alloc(sizeof(TProjectedPoint)*aModel.vertexCount));
+    TInt stride=CFbsBitmap::ScanLineLength(aWidth,EColor64K)/2;
+    TReal* depth=static_cast<TReal*>(User::Alloc(sizeof(TReal)*stride*aHeight));
+    if (!projected || !depth)
+        {
+        if (projected) User::Free(projected);
+        if (depth) User::Free(depth);
+        return;
+        }
+
+    // Select one of the source model's embedded geometry poses.
+    TInt poseCount = Max(1, aModel.animationFrameCount);
+    TInt pose = aAnimationFrame % poseCount;
+    if (pose < 0) pose += poseCount;
+    const TModelVertex* poseVertices = aModel.animationFrames + pose*aModel.vertexCount;
+    // Rotate the selected pose around the vertical axis.
+    ProjectModel(aModel,poseVertices,projected,cx,cy,cz,scale,aWidth,aHeight,aSinYaw,aCosYaw);
+    aBitmap.LockHeap(ETrue);
+    TUint16* pixels=reinterpret_cast<TUint16*>(aBitmap.DataAddress());
+    if (!pixels)
+        {
+        aBitmap.UnlockHeap(ETrue);
+        User::Free(depth);
+        User::Free(projected);
+        return;
+        }
+    for (TInt y=0;y<aHeight;++y)
+        for (TInt x=0;x<stride;++x)
+            {
+            pixels[y*stride+x]=0x0841;
+            depth[y*stride+x]=0.002;
+            }
+
+    DrawDungeonBackdrop(pixels,stride,aWidth,aHeight);
+
+    for (TInt i=0;i<aModel.faceCount;++i)
+        {
+        const TModelFace& face=aModel.faces[i];
+        if (face.a<0 || face.b<0 || face.c<0 ||
+            face.a>=aModel.vertexCount || face.b>=aModel.vertexCount ||
+            face.c>=aModel.vertexCount) continue;
+
+        const TProjectedPoint& p0=projected[face.a];
+        const TProjectedPoint& p1=projected[face.b];
+        const TProjectedPoint& p2=projected[face.c];
+        TReal x0=p0.iPoint.iX, y0=p0.iPoint.iY;
+        TReal x1=p1.iPoint.iX, y1=p1.iPoint.iY;
+        TReal x2=p2.iPoint.iX, y2=p2.iPoint.iY;
+        TReal area=(x1-x0)*(y2-y0)-(y1-y0)*(x2-x0);
+        if (area > -0.001 && area < 0.001) continue;
+
+        TInt minX=ClampInt(Min((TInt)x0,Min((TInt)x1,(TInt)x2)),0,aWidth-1);
+        TInt maxX=ClampInt(Max((TInt)x0,Max((TInt)x1,(TInt)x2)),0,aWidth-1);
+        TInt minY=ClampInt(Min((TInt)y0,Min((TInt)y1,(TInt)y2)),0,aHeight-1);
+        TInt maxY=ClampInt(Max((TInt)y0,Max((TInt)y1,(TInt)y2)),0,aHeight-1);
+
+        // Each face stores independent UVs for its three corners, so seams
+        // and texture-atlas islands do not require duplicated mesh vertices.
+        TReal u0=face.u0/256.0, v0=face.v0/256.0;
+        TReal u1=face.u1/256.0, v1=face.v1/256.0;
+        TReal u2=face.u2/256.0, v2=face.v2/256.0;
+        TReal u0z=u0*p0.iInvDepth, v0z=v0*p0.iInvDepth;
+        TReal u1z=u1*p1.iInvDepth, v1z=v1*p1.iInvDepth;
+        TReal u2z=u2*p2.iInvDepth, v2z=v2*p2.iInvDepth;
+
+        for (TInt y=minY;y<=maxY;++y)
+            for (TInt x=minX;x<=maxX;++x)
+                {
+                TReal px=x+0.5, py=y+0.5;
+                TReal w0=((x1-px)*(y2-py)-(y1-py)*(x2-px))/area;
+                TReal w1=((x2-px)*(y0-py)-(y2-py)*(x0-px))/area;
+                TReal w2=1.0-w0-w1;
+                if (w0 < -0.001 || w1 < -0.001 || w2 < -0.001) continue;
+                TReal invDepth=w0*p0.iInvDepth+w1*p1.iInvDepth+w2*p2.iInvDepth;
+                TInt index=y*stride+x;
+                if (invDepth <= depth[index]) continue;
+
+                TReal u=(w0*u0z+w1*u1z+w2*u2z)/invDepth;
+                TReal v=(w0*v0z+w1*v1z+w2*v2z)/invDepth;
+                TInt tx=WrapTextureCoordinate((TInt)(u+0.5),aModel.textureWidth);
+                TInt ty=WrapTextureCoordinate((TInt)(v+0.5),aModel.textureHeight);
+                TUint16 texel=aModel.texture[ty*aModel.textureWidth+tx];
+                // 0xF0F is the source format's transparent RGB444 key.
+                // Transparent texels do not write depth, preserving any
+                // geometry visible behind holes in the source texture.
+                if (texel == 0x0F0F) continue;
+                pixels[index]=Convert444To565(texel);
+                depth[index]=invDepth;
+                }
+        }
+    aBitmap.UnlockHeap(ETrue);
+    User::Free(depth);
+    User::Free(projected);
+    }
+
+static void DrawCurrentFrame(RWindow& aWindow, CWindowGc& aGc,
+                             const TRect& aRect, CFbsBitmap& aBitmap)
+    {
+    aWindow.BeginRedraw(aRect);
+    aGc.Activate(aWindow);
+    aGc.BitBlt(TPoint(0,0), &aBitmap);
+    aGc.Deactivate();
+    aWindow.EndRedraw();
+    }
+
+static TInt RunViewer()
+    {
+    CTrapCleanup* cleanup = CTrapCleanup::New();
+    if (!cleanup) return KErrNoMemory;
+    RWsSession session;
+    TInt error = session.Connect();
+    if (error != KErrNone) { delete cleanup; return error; }
+    error = RFbsSession::Connect();
+    if (error != KErrNone) { session.Close(); delete cleanup; return error; }
+
+    {
+    CWsScreenDevice screen(session);
+    error = screen.Construct();
+    if (error == KErrNone)
+        {
+        CWindowGc gc(&screen);
+        error = gc.Construct();
+        if (error == KErrNone)
+            {
+            TSize size = screen.SizeInPixels();
+            RWindowGroup group(session);
+            error = group.Construct(1, ETrue);
+            if (error == KErrNone)
+                {
+                RWindow window(session);
+                error = window.Construct(group, 2);
+                if (error == KErrNone)
+                    {
+                    group.SetOrdinalPosition(0);
+                    window.SetExtent(TPoint(0,0), size);
+                    window.SetBackgroundColor(TRgb(5,9,17));
+                    window.SetVisible(ETrue);
+                    window.Activate();
+
+                    TBool running = ETrue;
+                    const TRect full(0,0,size.iWidth,size.iHeight);
+                    // Begin at a useful three-quarter angle; advance smoothly
+                    // around the vertical axis at roughly one full turn per 20 s.
+                    TReal sinYaw = 0.3428978;
+                    TReal cosYaw = 0.9393727;
+                    const TReal stepSin = 0.011635;
+                    const TReal stepCos = 0.9999323;
+                    TInt rotationFrames = 0;
+                    TInt animationFrame = 0;
+
+                    // The goblin is placed inside a procedural stone room. The room is rendered into the same framebuffer first.
+                    CFbsBitmap frame;
+                    error = frame.Create(size, EColor64K);
+                    if (error == KErrNone)
+                        {
+                        DrawTexturedModel(frame, KModels[0],
+                                          size.iWidth, size.iHeight,
+                                          sinYaw, cosYaw, animationFrame);
+                        window.Invalidate(full);
+                        session.Flush();
+                        }
+
+                    // Keep servicing Window Server events while the diagnostic timer
+                    // refreshes the textured framebuffer.
+                    RTimer timer;
+                    error = timer.CreateLocal();
+                    if (error == KErrNone)
+                        {
+                        TRequestStatus eventStatus;
+                        TRequestStatus redrawStatus;
+                        TRequestStatus timerStatus;
+                        session.EventReady(&eventStatus);
+                        session.RedrawReady(&redrawStatus);
+                        timer.After(timerStatus, 33333);
+
+                        while (running)
+                            {
+                            User::WaitForAnyRequest();
+
+                            if (redrawStatus != KRequestPending)
+                                {
+                                TWsRedrawEvent redrawEvent;
+                                session.GetRedraw(redrawEvent);
+                                TRect redraw = redrawEvent.Rect();
+                                DrawCurrentFrame(window, gc, redraw, frame);
+                                session.Flush();
+                                session.RedrawReady(&redrawStatus);
+                                }
+
+                            if (eventStatus != KRequestPending)
+                                {
+                                TWsEvent event;
+                                session.GetEvent(event);
+                                if (event.Type() == EEventKey)
+                                    {
+                                    // Any key closes the diagnostic viewer.
+                                    running = EFalse;
+                                    }
+                                session.EventReady(&eventStatus);
+                                }
+
+                            if (timerStatus != KRequestPending)
+                                {
+                                // Incremental rotation avoids expensive trig calls
+                                // on the N95; renormalize periodically to limit drift.
+                                TReal nextSin = sinYaw*stepCos + cosYaw*stepSin;
+                                TReal nextCos = cosYaw*stepCos - sinYaw*stepSin;
+                                sinYaw = nextSin;
+                                cosYaw = nextCos;
+                                if ((++rotationFrames & 127) == 0)
+                                    {
+                                    TReal norm2 = sinYaw*sinYaw + cosYaw*cosYaw;
+                                    TReal correction = 0.5*(3.0-norm2);
+                                    sinYaw *= correction;
+                                    cosYaw *= correction;
+                                    }
+                                animationFrame = (animationFrame + 1) % Max(1, KModels[0].animationFrameCount);
+                                DrawTexturedModel(frame, KModels[0],
+                                                  size.iWidth, size.iHeight,
+                                                  sinYaw, cosYaw, animationFrame);
+                                window.Invalidate(full);
+                                session.Flush();
+                                timer.After(timerStatus, 33333);
+                                }
+                            }
+                        timer.Cancel();
+                        timer.Close();
+                        }
+                    window.Close();
+                    }
+                group.Close();
+                }
+            }
+        }
+    }
+
+    RFbsSession::Disconnect();
+    session.Close();
+    delete cleanup;
+    return error;
+    }
+
+int main()
+    {
+    return RunViewer();
+    }

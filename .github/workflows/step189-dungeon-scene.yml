@@ -50,7 +50,7 @@ jobs:
         run: |
           set -euo pipefail
           ZONE=source_bundle/shadowkey_step35_work/game_assets/The_Elder_Scrolls_Travels_Shadowkey/system/apps/6R51
-          python3 tools/export_native_crypt3_level.py "$ZONE" source_bundle/host/step189/level_data.h --no-texture
+          python3 tools/export_native_crypt3_level.py "$ZONE" source_bundle/host/step189/level_data.h
           test -s source_bundle/host/step189/level_data.h
           python3 tools/export_native_crypt3_props.py "$ZONE"
           test -s source_bundle/host/step189/crypt3_prop_data.h

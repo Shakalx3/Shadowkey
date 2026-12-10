@@ -620,3 +620,15 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - A separate Symbian launcher capability probe in that ROM resolves a set of 42 GLES ordinals (12, 13, 11, 18, 132, 90, 82, 98, 52, 56, 67, 29, 57, 53, 141, 121, 30, 47, 140, 7, 1, 133, 126, 15, 134, 135, 131, 125, 128, 120, 130, 38, 55, 21, 3, 42, 22, 8, 70, 68, 17, 23). These are candidate ordinals from a different device ROM; function-name mapping and applicability to N95 must be established before use.
 - Next: obtain the S60 3rd Edition FP1 OpenGL ES 1.1 import library/export definition or inspect the actual N95 ROM's `libgles_cm.dll` export directory. Then build a minimal one-function test using a verified name/ordinal pair. Do not call arbitrary successfully-resolved ordinals: a non-null address does not identify its function signature.
 - Reference: https://binarybacktrace.com/symbian-bible (graphics path, Nokia 5320 ROM analysis); S60 3rd Edition FP1 OpenGL ES 1.1 SDK/import-library background: https://www.cnblogs.com/SunWentao/archive/2008/09/19/1294231.html.
+
+
+## 2026-12-10 — Step188 first procedural 3D dungeon scene
+
+- User requested moving beyond isolated model display to a visible 3D scene.
+- Preserved the validated Step165 goblin mesh/texture decoder and CPU textured triangle rasterizer; did not replace the known-good geometry or UV pipeline.
+- Added a procedural perspective room to the same framebuffer: floor tile grid, side walls, and rear wall. The goblin is drawn afterward with the existing depth buffer so it appears in front of the room.
+- This is intentionally a first scene proof using the known-working Window Server/GDI path. It does **not** yet use GLES or establish GPU acceleration; the GLES path remains a separate investigation after the scene is visible.
+- New source: `source_bundle/host/step188/`; workflow: `.github/workflows/step188-dungeon-scene.yml`; fresh UID3: `0xE000BF07`.
+- Commits: main scene source `f947eb8db6b9bc6e1ebb844fff47751d7e8fddbd`; CMake `c79cd3dd7838c596d651e2fe221b12e8c4be0918`; workflow `510317e9bc1ea0ac0f0a02f6857618387c21b7b0`; workflow trigger correction `366df0c23ee726e68b2baa6aa1758ff7b78aef7d`; registration resource `c8b3d01f02b175008f33003d7cb139059a4abded`.
+- GitHub Actions run `48480626668`: https://github.com/Shakalx3/Shadowkey/actions/runs/48480626668. At log time the ARMv5 build job was still in progress; no E32 or SIS success is claimed yet.
+- Next: verify compilation, SIS packaging, and release asset. Only then send the installer for physical N95 testing. The device test must confirm that the room and goblin both appear and that animation remains usable.

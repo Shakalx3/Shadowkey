@@ -576,7 +576,7 @@ static TInt RunViewer()
                                     }
                                 // Half a source frame per rendered update gives
                                 // one interpolated midpoint between each original pose.
-                                animationPosition += 0.5;
+                                animationPosition += 0.75; // 1.5x playback speed; retain interpolated sampling
                                 if (animationPosition >= Max(1, KModels[0].animationFrameCount))
                                     animationPosition -= Max(1, KModels[0].animationFrameCount);
                                 DrawTexturedModel(frame, KModels[0],

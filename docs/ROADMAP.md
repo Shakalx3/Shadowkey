@@ -39,7 +39,7 @@ Status legend: DONE = confirmed by build/device test; PARTIAL = prototype exists
 
 | Task | Status | Evidence / notes |
 |---|---|---|
-| Link/import combined S60 `libgles_cm.dll` | DONE | Import-only test ran on device. |
+| Link/import confirmed EGL subset from S60 `libgles_cm.dll` | DONE | EGL imports used by Step183 are confirmed on the physical RM-320. Static GLES function imports are not yet validated. |
 | `eglGetDisplay(EGL_DEFAULT_DISPLAY)` | DONE | Confirmed on RM-320 in Step178. |
 | `eglInitialize` | DONE | Confirmed on RM-320 in Step178. |
 | `eglChooseConfig` | DONE | Center indicator turned green on RM-320 in Step178. |
@@ -48,8 +48,8 @@ Status legend: DONE = confirmed by build/device test; PARTIAL = prototype exists
 | `eglMakeCurrent` | DONE | Step183 reached purple on the N95; make-current succeeded for the pbuffer context. |
 | Isolate each EGL call with separate input | DONE | Step183 separates display/config, pbuffer, context and make-current into four keypresses. |
 | Confirm EGL native-window handle type/ownership | TODO | Verify Symbian EGL contract; do not assume `&RWindow` is correct. |
-| Clear screen through GLES | TODO | First GL call after context is current. |
-| Draw and read back a GLES triangle | IN PROGRESS | Step184 builds a GLES 1.1 triangle into a pbuffer and verifies its center pixel; physical-device test pending. |
+| Dynamically load `libgles_cm.dll` and resolve GLES exports | IN PROGRESS | Step185 built successfully; physical-device test pending. It resolves ordinals 117, 118, 142, 146, 162, 194, 243, 449 and 556 one at a time without calling them. |
+| Clear screen through GLES | TODO | First GL call after a dynamically resolved function pointer is verified. |
 | Draw a textured triangle | TODO | Validate texture upload, filtering and pixel format. |
 | Render extracted goblin model through GLES | TODO | Move validated mesh/UV/texture data to GPU buffers. |
 | Depth testing, culling, blending and viewport | TODO | Establish correct state and coordinate conventions. |
@@ -61,11 +61,12 @@ Status legend: DONE = confirmed by build/device test; PARTIAL = prototype exists
 
 1. Complete Step180 and identify the first failing EGL transition.
 2. Correct native-window integration and independently verify surface, context and make-current.
-3. Clear the screen through OpenGL ES.
-4. Draw a triangle and confirm it is rendered through GLES.
-5. Upload a texture and draw a textured triangle.
-6. Render the validated goblin mesh through GLES.
-7. Add camera, depth, culling, lighting and animation.
+3. Dynamically load the GLES library and verify required exports on the device.
+4. Call one harmless GLES function, then clear the pbuffer.
+5. Draw a triangle and confirm it is rendered through GLES.
+6. Upload a texture and draw a textured triangle.
+7. Render the validated goblin mesh through GLES.
+8. Add camera, depth, culling, lighting and animation.
 
 EGL initialization alone does not prove hardware acceleration. Mark it achieved only after GLES rendering succeeds on the physical N95.
 
@@ -128,7 +129,7 @@ This path reuses all platform and engine work and does not require full Shadowke
 
 ## Current next actions
 
-1. Retry the failed Step180 build job; the last attempt stopped before compilation because GitHub's API rate-limited a toolchain wheel download.
-2. If the retry succeeds, verify the SIS release and test each center-key press separately on the N95.
-3. Use the observed failing stage to fix EGL/native-window integration.
-4. Only then begin GLES clear/triangle tests.
+1. Install the verified Step185 SIS on the Nokia N95 RM-320.
+2. Press the center key once per stage: Step183 EGL stages 1–4, dynamic library load at stage 5, then one GLES export lookup per stage 6–14.
+3. Report the last successful indicator color or the exact press that fails. Red indicates DLL load or export lookup failure; a crash is a separate result.
+4. If all exports resolve, add a single GLES function call in a new isolated build before attempting drawing/readback.

@@ -69,20 +69,20 @@ jobs:
             -DSYMBIAN_TARGET_ARCH=armv5t \
             -DSYMBIAN_RUNTIME_LEGACY_EKA2=ON \
             -DCMAKE_BUILD_TYPE=Release
-          cmake --build build/step189 --target ShadowkeyStep189Scene_e32 --parallel 2
-          exe=$(find build/step189 -type f -name ShadowkeyStep189Scene.exe -print -quit)
+          cmake --build build/step189 --target ShadowkeyCrypt3Explorer_e32 --parallel 2
+          exe=$(find build/step189 -type f -name ShadowkeyCrypt3Explorer.exe -print -quit)
           test -s "$exe"
           mkdir -p stage
-          cp "$exe" stage/ShadowkeyStep189Scene.exe
+          cp "$exe" stage/ShadowkeyCrypt3Explorer.exe
           python3 - <<'PY'
           import struct
           from pathlib import Path
-          p=Path("stage/ShadowkeyStep189Scene.exe")
+          p=Path("stage/ShadowkeyCrypt3Explorer.exe")
           b=p.read_bytes()
           assert b[0x10:0x14] == b"EPOC", "not an E32 image"
           uid1,uid2,uid3=struct.unpack_from("<III",b)
           assert uid1 == 0x1000007A, hex(uid1)
-          assert uid3 == 0xE000BF0A, hex(uid3)
+          assert uid3 == 0xE000BF0B, hex(uid3)
           print("E32 validation PASS:", len(b), "bytes", hex(uid3))
           PY
 
@@ -94,7 +94,7 @@ jobs:
         run: |
           set -euo pipefail
           tag="shadowkey-crypt3-firstperson-e32-$GITHUB_RUN_ID"
-          gh release create "$tag" stage/ShadowkeyStep189Scene.exe \
+          gh release create "$tag" stage/ShadowkeyCrypt3Explorer.exe \
             --repo "$GITHUB_REPOSITORY" \
             --title "Shadowkey Crypt3 first-person explorer E32" \
             --notes "S60 FP1 first-person Crypt3 grid explorer. Uses the original 128x128 walkability map, collision, textured wall raycasting and distance fog. Floor and ceiling textures are omitted for N95 performance."
@@ -114,7 +114,7 @@ jobs:
           E32_TAG: ${{ needs.build-e32.outputs.e32_tag }}
         run: |
           New-Item -ItemType Directory -Force stage,sdk | Out-Null
-          gh release download $env:E32_TAG --repo $env:GITHUB_REPOSITORY --pattern ShadowkeyStep189Scene.exe --dir stage
+          gh release download $env:E32_TAG --repo $env:GITHUB_REPOSITORY --pattern ShadowkeyCrypt3Explorer.exe --dir stage
           gh release download s60-sdk-3.1-fp1-20261108 --repo $env:GITHUB_REPOSITORY --pattern s60-sdk-devkit-core.tar.gz --dir sdk
           tar -xzf sdk/s60-sdk-devkit-core.tar.gz -C sdk
           $sdkRoot = Join-Path (Get-Location) "sdk"
@@ -131,32 +131,32 @@ jobs:
         shell: pwsh
         run: |
           $out = Join-Path (Get-Location) "stage"
-          $rss = Join-Path (Get-Location) "source_bundle/host/step189/ShadowkeyStep189Scene_reg.rss"
+          $rss = Join-Path (Get-Location) "source_bundle/host/step189/ShadowkeyCrypt3Explorer_reg.rss"
           $include = Join-Path (Get-Location) "sdk/Epoc32/include"
           $env:PATH = "$env:EPOCRC_DIR;$env:PATH"
           Push-Location $out
           try {
-            & $env:EPOCRC -v -u "-I$include" "-t$out" $rss "-oShadowkeyStep189Scene_reg.rsc" "-hShadowkeyStep189Scene_reg.rsg" 2>&1 | Tee-Object -FilePath epocrc.log
+            & $env:EPOCRC -v -u "-I$include" "-t$out" $rss "-oShadowkeyCrypt3Explorer_reg.rsc" "-hShadowkeyCrypt3Explorer_reg.rsg" 2>&1 | Tee-Object -FilePath epocrc.log
             if ($LASTEXITCODE -ne 0) { throw "epocrc failed with exit code $LASTEXITCODE" }
           } finally { Pop-Location }
-          if (!(Test-Path stage/ShadowkeyStep189Scene_reg.rsc)) { throw "Registration RSC missing" }
+          if (!(Test-Path stage/ShadowkeyCrypt3Explorer_reg.rsc)) { throw "Registration RSC missing" }
 
       - name: Create S60 3rd Edition FP1 SIS
         shell: pwsh
         run: |
           @(
-            '#{"Shadowkey Crypt3 Explorer"},(0xE000BF0A),1,0,0,TYPE=SA'
+            '#{"Shadowkey Crypt3 Explorer"},(0xE000BF0B),1,0,0,TYPE=SA'
             '[0x102032BE], 0, 0, 0, {"S60 3rd Edition FP1"}'
             '%{"OpenAI"}'
             ':"OpenAI"'
-            '"stage/ShadowkeyStep189Scene.exe" - "!:\sys\bin\ShadowkeyStep189Scene.exe"'
-            '"stage/ShadowkeyStep189Scene_reg.rsc" - "!:\private\10003a3f\import\apps\ShadowkeyStep189Scene_reg.rsc"'
-          ) | Set-Content stage/ShadowkeyStep189Scene.pkg -Encoding ascii
-          & $env:MAKESIS -v stage/ShadowkeyStep189Scene.pkg stage/ShadowkeyStep189Scene.sis
+            '"stage/ShadowkeyCrypt3Explorer.exe" - "!:\sys\bin\ShadowkeyCrypt3Explorer.exe"'
+            '"stage/ShadowkeyCrypt3Explorer_reg.rsc" - "!:\private\10003a3f\import\apps\ShadowkeyCrypt3Explorer_reg.rsc"'
+          ) | Set-Content stage/ShadowkeyCrypt3Explorer.pkg -Encoding ascii
+          & $env:MAKESIS -v stage/ShadowkeyCrypt3Explorer.pkg stage/ShadowkeyCrypt3Explorer.sis
           if ($LASTEXITCODE -ne 0) { throw "makesis failed" }
-          if (!(Test-Path stage/ShadowkeyStep189Scene.sis)) { throw "SIS was not generated" }
+          if (!(Test-Path stage/ShadowkeyCrypt3Explorer.sis)) { throw "SIS was not generated" }
           $versionedSis = "stage/ShadowkeyCrypt3-$env:GITHUB_RUN_ID.sis"
-          Copy-Item stage/ShadowkeyStep189Scene.sis $versionedSis
+          Copy-Item stage/ShadowkeyCrypt3Explorer.sis $versionedSis
           $hash = (Get-FileHash $versionedSis -Algorithm SHA256).Hash
           "SIS SHA256: $hash"
           "SIS bytes: $((Get-Item $versionedSis).Length)"
@@ -180,8 +180,8 @@ jobs:
           name: shadowkey-crypt3-firstperson
           path: |
             stage/ShadowkeyCrypt3-*.sis
-            stage/ShadowkeyStep189Scene.exe
-            stage/ShadowkeyStep189Scene.pkg
+            stage/ShadowkeyCrypt3Explorer.exe
+            stage/ShadowkeyCrypt3Explorer.pkg
             stage/epocrc.log
           if-no-files-found: warn
           retention-days: 90

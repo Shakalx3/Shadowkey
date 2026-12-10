@@ -82,7 +82,7 @@ jobs:
           assert b[0x10:0x14] == b"EPOC", "not an E32 image"
           uid1,uid2,uid3=struct.unpack_from("<III",b)
           assert uid1 == 0x1000007A, hex(uid1)
-          assert uid3 == 0xE000BF09, hex(uid3)
+          assert uid3 == 0xE000BF0A, hex(uid3)
           print("E32 validation PASS:", len(b), "bytes", hex(uid3))
           PY
 
@@ -97,7 +97,7 @@ jobs:
           gh release create "$tag" stage/ShadowkeyStep189Scene.exe \
             --repo "$GITHUB_REPOSITORY" \
             --title "Shadowkey Crypt3 first-person explorer E32" \
-            --notes "S60 FP1 first-person Crypt3 grid explorer. Uses the original 128x128 walkability map, collision, flat-color wall raycasting and distance fog. Floor and ceiling textures are omitted for N95 performance."
+            --notes "S60 FP1 first-person Crypt3 grid explorer. Uses the original 128x128 walkability map, collision, textured wall raycasting and distance fog. Floor and ceiling textures are omitted for N95 performance."
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
   package-sis:
@@ -145,7 +145,7 @@ jobs:
         shell: pwsh
         run: |
           @(
-            '#{"Shadowkey Crypt3 Explorer"},(0xE000BF09),1,0,0,TYPE=SA'
+            '#{"Shadowkey Crypt3 Explorer"},(0xE000BF0A),1,0,0,TYPE=SA'
             '[0x102032BE], 0, 0, 0, {"S60 3rd Edition FP1"}'
             '%{"OpenAI"}'
             ':"OpenAI"'
@@ -170,7 +170,7 @@ jobs:
           $tag = "shadowkey-crypt3-firstperson-sis-$env:GITHUB_RUN_ID"
           $versionedSis = "stage/ShadowkeyCrypt3-$env:GITHUB_RUN_ID.sis"
           $hash = (Get-FileHash $versionedSis -Algorithm SHA256).Hash
-          gh release create $tag $versionedSis --repo $env:GITHUB_REPOSITORY --title "Shadowkey Crypt3 first-person explorer SIS" --notes "Install on Nokia N95 / S60 3rd Edition FP1. First-person exploration of Crypt3 using its original walkability grid, collision and untextured raycast walls. Flat-color floor/ceiling; no floor or ceiling textures. SHA256: $hash"
+          gh release create $tag $versionedSis --repo $env:GITHUB_REPOSITORY --title "Shadowkey Crypt3 first-person explorer SIS" --notes "Install on Nokia N95 / S60 3rd Edition FP1. First-person exploration of Crypt3 using its original walkability grid, collision and textured raycast walls. Flat-color floor/ceiling; no floor or ceiling textures. SHA256: $hash"
           if ($LASTEXITCODE -ne 0) { throw "GitHub release publication failed" }
 
       - name: Publish SIS and build logs as workflow artifact

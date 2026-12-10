@@ -660,3 +660,29 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - Verified SIS: `ShadowkeyStep189Scene-48485682582.sis` (87,240 bytes).
 - Direct download: https://github.com/Shakalx3/Shadowkey/releases/download/shadowkey-step189-sis-48485682582/ShadowkeyStep189Scene-48485682582.sis
 - Physical device result for Step189 is pending. The 15 Hz redraw cap is a performance experiment, not a measured FPS guarantee.
+
+
+## 2026-12-10 — Step190: first GLES command execution test
+
+### Why this is a staged conversion
+
+- User tested Step189 on the physical Nokia N95: goblin remained visible, textured dungeon walls were still absent, and performance did not improve.
+- The Step188/189 scene is CPU-rendered through the GDI framebuffer. Changing the timer interval did not materially reduce the rendering cost, so further GDI-only tuning is not the right path.
+- The known-good Step183 EGL pbuffer sequence remains the starting point. It proves EGL display/configuration, pbuffer creation, context creation and `eglMakeCurrent`, but does not prove that GLES draw calls execute.
+- Research confirmed the S60 3rd Edition FP1 development path uses `libgles_cm.dll`, `libgles_cm.lib/.dso`, and the GLES/EGL headers. A public Symbian GLES export definition and a separate Nokia 5320 ROM analysis agree on the standard core ordinal mapping (for example `glClear @31`, `glClearColor @32`, `glDrawArrays @54`, `glGetError @68`, `glReadPixels @107`, `glVertexPointer @130`, `glViewport @131`). This is strong ABI evidence, but it is not yet a dump of the target N95 RM-320 firmware. See https://swiftshader.googlesource.com/SwiftShader.git/+/543629bc5aa7bd6e4149a3dce5343c615523a986/src/OpenGL/libGLES_CM/libGLES_CM.def and https://binarybacktrace.com/symbian-bible.
+- Therefore Step190 resolves these core entry points dynamically from `libgles_cm.dll` instead of adding guessed static GLES imports. It creates the already proven EGL pbuffer, executes GLES clear + client-array triangle draw, reads pixels back, and displays the result through Window Server/GDI. This isolates GLES command execution while avoiding the previously problematic native EGL window-surface path.
+- Step190 is a GLES pipeline proof, **not yet the full goblin-and-room conversion**. It intentionally does not claim GPU acceleration; the actual renderer string and hardware/software path still need to be established on-device.
+
+### Source/build/release
+
+- New source: `source_bundle/host/step190/main.cpp`; CMake target `ShadowkeyStep190GLESScene`; UID3 `0xE000BF09`; workflow `.github/workflows/step190-gles-scene.yml`.
+- Core GLES ordinal candidates used: clear 31, clear-color 32, color 38, draw-arrays 54, enable-client-state 57, finish 58, get-error 68, read-pixels 107, vertex-pointer 130, viewport 131. Each is checked for a non-null lookup before any GL call. These mappings remain subject to physical N95 verification.
+- Commits: source `326c43af87c1ad941d4c09345b44733ea660b967`; CMake `80d91f523ac0ddb53b92a549a0afb24aed4b6122`; registration resource `03cedb24e0fb9ec099ba048b4b9852d8d4dae953`; main-entry correction `f87f4066afb11dd09bd2e72bbb6b4aeebb88c81f`; workflow path/target correction `37af5ae57ce0377af3dc57cebec3fe4c750d203d`; registration metadata correction `4e40c980ef645b762a4ed24f2b893c68bc264296`.
+- CI attempts: run `48486928393` failed at source validation because the workflow still expected Step183 file names; run `48486945621` compiled the E32 but SIS packaging used the old RSS filename; both were workflow integration errors, not GLES compile errors.
+- Corrected run `48486961079` completed successfully: ARMv5 E32 compilation and Windows SIS packaging/publication both passed.
+- Verified release: https://github.com/Shakalx3/Shadowkey/releases/tag/shadowkey-step190-sis-48486961079
+- Verified installer: `ShadowkeyStep190GLESScene-48486961079.sis` (28,144 bytes).
+- SHA-256: `ED082D8EECC07A1CC8D8762F9B69E6A6139F5A09E4A4A62092DAF06657CA9CB6`.
+- Direct download: https://github.com/Shakalx3/Shadowkey/releases/download/shadowkey-step190-sis-48486961079/ShadowkeyStep190GLESScene-48486961079.sis
+- Physical N95 test pending. Expected visible output is a dark blue background with a bright green GLES triangle. If it appears, actual GLES calls and pbuffer readback work; if the app exits/crashes or shows the error screen, the export ABI or pbuffer setup still needs correction.
+- Next: use the device result to validate the core function mapping. Then move the existing goblin mesh/texture and a true textured stone-room mesh into GLES, initially retaining pbuffer readback until a native window surface is separately proven. Query `GL_RENDERER` before making any hardware-acceleration claim.

@@ -44,16 +44,27 @@ static void CalculateModelBounds(const TModelData& aModel, TReal& aCenterX,
     aScale = 1.8 / span;
     }
 
-static void ProjectModel(const TModelData& aModel, const TModelVertex* aVertices, TProjectedPoint* aOut,
+static void ProjectModel(const TModelData& aModel,
+                         const TModelVertex* aVerticesA,
+                         const TModelVertex* aVerticesB, TReal aBlend,
+                         TProjectedPoint* aOut,
                          TReal aCX, TReal aCY, TReal aCZ, TReal aScale,
                          TInt aWidth, TInt aHeight, TReal aSinYaw, TReal aCosYaw)
     {
     const TReal focal = (aWidth < aHeight ? aWidth : aHeight) * 1.05;
     for (TInt i = 0; i < aModel.vertexCount; ++i)
         {
-        TReal x = (aVertices[i].x / 256.0 - aCX) * aScale;
-        TReal y = (aVertices[i].y / 256.0 - aCY) * aScale;
-        TReal z = (aVertices[i].z / 256.0 - aCZ) * aScale;
+        // Blend corresponding vertices between adjacent source poses.
+        // Topology and vertex order are shared by all embedded animation frames.
+        TReal sourceX = aVerticesA[i].x +
+                       (aVerticesB[i].x - aVerticesA[i].x) * aBlend;
+        TReal sourceY = aVerticesA[i].y +
+                       (aVerticesB[i].y - aVerticesA[i].y) * aBlend;
+        TReal sourceZ = aVerticesA[i].z +
+                       (aVerticesB[i].z - aVerticesA[i].z) * aBlend;
+        TReal x = (sourceX / 256.0 - aCX) * aScale;
+        TReal y = (sourceY / 256.0 - aCY) * aScale;
+        TReal z = (sourceZ / 256.0 - aCZ) * aScale;
         // Rotate the model around its vertical axis before applying the camera angle.
         TReal modelX = x * aCosYaw + z * aSinYaw;
         TReal modelZ = -x * aSinYaw + z * aCosYaw;
@@ -298,7 +309,7 @@ static TBool FacesShareEdge(const TModelFace& a, const TModelFace& b,
 
 static void DrawTexturedModel(CFbsBitmap& aBitmap, const TModelData& aModel,
                                TInt aWidth, TInt aHeight,
-                               TReal aSinYaw, TReal aCosYaw, TInt aAnimationFrame)
+                               TReal aSinYaw, TReal aCosYaw, TReal aAnimationPosition)
     {
     if (aModel.vertexCount <= 0 || aModel.vertexCount > 2048 ||
         aModel.faceCount <= 0 || aModel.faceCount > 8192 ||
@@ -319,11 +330,19 @@ static void DrawTexturedModel(CFbsBitmap& aBitmap, const TModelData& aModel,
 
     // Select one of the source model's embedded geometry poses.
     TInt poseCount = Max(1, aModel.animationFrameCount);
-    TInt pose = aAnimationFrame % poseCount;
-    if (pose < 0) pose += poseCount;
-    const TModelVertex* poseVertices = aModel.animationFrames + pose*aModel.vertexCount;
-    // Rotate the selected pose around the vertical axis.
-    ProjectModel(aModel,poseVertices,projected,cx,cy,cz,scale,aWidth,aHeight,aSinYaw,aCosYaw);
+    // Keep animation position in a continuous source-frame coordinate.
+    TReal wrappedPosition = aAnimationPosition;
+    while (wrappedPosition >= poseCount) wrappedPosition -= poseCount;
+    while (wrappedPosition < 0.0) wrappedPosition += poseCount;
+    TInt pose = (TInt)wrappedPosition;
+    TInt nextPose = (pose + 1) % poseCount;
+    TReal blend = wrappedPosition - pose;
+    const TModelVertex* poseA = aModel.animationFrames + pose*aModel.vertexCount;
+    const TModelVertex* poseB = aModel.animationFrames + nextPose*aModel.vertexCount;
+    // Interpolate model-space vertices before projection. This inserts smooth
+    // in-between poses without changing the source animation's playback speed.
+    ProjectModel(aModel,poseA,poseB,blend,projected,cx,cy,cz,scale,
+                 aWidth,aHeight,aSinYaw,aCosYaw);
     aBitmap.LockHeap(ETrue);
     TUint16* pixels=reinterpret_cast<TUint16*>(aBitmap.DataAddress());
     if (!pixels)
@@ -487,7 +506,7 @@ static TInt RunViewer()
                     const TReal stepSin = 0.023268;
                     const TReal stepCos = 0.9997294;
                     TInt rotationFrames = 0;
-                    TInt animationFrame = 0;
+                    TReal animationPosition = 0.0;
 
                     // The goblin is placed inside a procedural stone room. The room is rendered into the same framebuffer first.
                     CFbsBitmap frame;
@@ -496,7 +515,7 @@ static TInt RunViewer()
                         {
                         DrawTexturedModel(frame, KModels[0],
                                           size.iWidth, size.iHeight,
-                                          sinYaw, cosYaw, animationFrame);
+                                          sinYaw, cosYaw, animationPosition);
                         window.Invalidate(full);
                         session.Flush();
                         }
@@ -555,10 +574,14 @@ static TInt RunViewer()
                                     sinYaw *= correction;
                                     cosYaw *= correction;
                                     }
-                                if ((rotationFrames & 1) == 0) animationFrame = (animationFrame + 1) % Max(1, KModels[0].animationFrameCount);
+                                // Half a source frame per rendered update gives
+                                // one interpolated midpoint between each original pose.
+                                animationPosition += 0.5;
+                                if (animationPosition >= Max(1, KModels[0].animationFrameCount))
+                                    animationPosition -= Max(1, KModels[0].animationFrameCount);
                                 DrawTexturedModel(frame, KModels[0],
                                                   size.iWidth, size.iHeight,
-                                                  sinYaw, cosYaw, animationFrame);
+                                                  sinYaw, cosYaw, animationPosition);
                                 window.Invalidate(full);
                                 session.Flush();
                                 timer.After(timerStatus, 33333);

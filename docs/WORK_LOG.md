@@ -559,3 +559,28 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - SHA-256: `fcf8d4bd92f94006e0aca5f0e0603636c5f8082a2919022ab1d12c90cc7fc724`; matches the packaging job log and GitHub release asset digest.
 - **Physical-device test pending.** This build tests library loading and export lookup only. It does not call GLES, draw a triangle, prove GPU acceleration, or validate the native-window EGL surface.
 - Next: install Step185 on the RM-320 and press the center key one stage at a time. Report the last indicator color or the exact stage that fails. If all nine exports resolve, test one GLES call in a separate incremental build.
+
+
+## 2026-12-10 — Step185 device progress and Step186 numeric stage indicator
+
+### Step185 physical-device result
+
+- User installed Step185 on the Nokia N95 RM-320. The center indicator progressed through the reported sequence: green, light blue, orange, purple, lime, blue, orange, purple, dark blue, sand and blue.
+- Interpreting the 11 successive states as stages 1–11, the diagnostic appears to have passed EGL display/config, pbuffer, context, make-current, dynamic `libgles_cm.dll` load, and GLES ordinal lookups through ordinal 194 (`glReadPixels`). The color descriptions are approximate, so the exact stage-to-color mapping should be confirmed by the numeric diagnostic.
+- Stages 12–14 (ordinals 243, 449 and 556) remain unconfirmed.
+
+### Step186 — numeric stage display
+
+- Added `source_bundle/host/step186/` and workflow `.github/workflows/step186-numeric-gles.yml`.
+- Replaced color-only center status with a neutral dark center and a two-digit seven-segment numeric display. `00` is the initial state; `01`–`04` are the EGL stages; `05` is dynamic GLES DLL loading; `06`–`14` are individual export lookups. Failure codes are shown as `81`–`95` (negative internal stage values -1 through -15 mapped to a positive visible range).
+- Corrected the segment rectangle geometry and the workflow's self-trigger path before the final build.
+- Final source/workflow head: `c01864deec78a729e10dcc8ee48c748dc9075b8e`.
+- GitHub Actions run `48477788977` completed with conclusion **success**. Both ARMv5 E32 build and SIS packaging/publication succeeded:
+  https://github.com/Shakalx3/Shadowkey/actions/runs/48477788977
+- Verified release: https://github.com/Shakalx3/Shadowkey/releases/tag/shadowkey-step186-sis-48477788977
+- Verified installer: `ShadowkeyStep186NumericGLES-48477788977.sis`, 27,960 bytes, state `uploaded`.
+- Direct download:
+  https://github.com/Shakalx3/Shadowkey/releases/download/shadowkey-step186-sis-48477788977/ShadowkeyStep186NumericGLES-48477788977.sis
+- SHA-256: `07705d1969ad0c75f6e69616a7065a6ca4d8b8a11bcccf55c3e1900e878ffb41`; matches the packaging job log and GitHub release asset digest.
+- Physical-device test pending. The diagnostic still only loads the GLES library and resolves export addresses; it does not call GLES, draw, or prove hardware acceleration.
+- Next: install Step186. Check the displayed two-digit values, then continue from 11 through 14. Report the final number or any error number/crash.

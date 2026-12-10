@@ -762,3 +762,16 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - Workflow naming commit: `747836526366d3651398647bd51f5d79d04df5a1`.
 - ARMv5 compile, SIS packaging, release publication, and physical-device FPS/playback validation: pending.
 - Next: verify both CI jobs and the exact Step196 release asset before sending the installer for Nokia N95 testing.
+
+
+## 2026-12-10 — Step197 crash isolation: framebuffer FPS overlay
+
+- User tested Step196 on the Nokia N95 and reported that the goblin appears briefly, then the application crashes. Device failure is recorded; no claim is made about the exact root cause.
+- Reviewed the Step196 source diff. The two notable changes from Step195 were the animation increment (0.9 to 0.99) and drawing FPS text through `CWindowGc::DrawText` during Window Server redraw handling.
+- To isolate these changes, Step197 restores the Step195 animation increment (0.9 source frames per 40 Hz update) and removes the `CWindowGc::DrawText` calls.
+- The FPS indicator is now rasterized as a tiny 3×5 bitmap glyph overlay directly into the existing EColor64K framebuffer while its heap is already locked. This avoids the new font/text drawing calls in the redraw handler. The measured counter still uses Window Server redraw events over an approximately one-second interval.
+- Changed files: `source_bundle/host/step189/main.cpp` and `.github/workflows/step189-dungeon-scene.yml`.
+- Source commit: `3a8357d5f61cbd195df204ba8277ae1324274c02`.
+- Workflow label commit: `897ea7ff51ca17624fdc6a15e4884533fbd4045c`.
+- ARMv5 build, SIS packaging, release publication, and Step197 physical-device test: pending. Do not treat successful compilation as proof that the crash is fixed.
+- Next: verify both CI jobs and the exact SIS asset, then have the user test whether the app remains open, whether the goblin animates, and whether the FPS counter is visible.

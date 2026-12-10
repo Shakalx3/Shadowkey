@@ -720,3 +720,12 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - Main source commit: `31848dfb1ebc0b504cf1b37b5649558a4cd675dc`. Workflow trigger comment commit: `45cd741dbafaec0b79610d5c03e77b313e83e8a3`.
 - ARMv5/SIS workflow and physical-device validation are not yet confirmed. Do not distribute or test a new SIS until the workflow reports success and the release asset is verified.
 - Visual validation should check limbs/torso for linear-blend distortion, texture stability, and animation cadence. If linear interpolation causes rubbery motion, next option is eased interpolation or per-joint/skinned animation only if the model format exposes the required structure.
+
+
+## 2026-12-10 — Step193 animation speed adjustment
+
+- User tested Step192 and confirmed vertex interpolation works without visible deformation; movement is smoother but feels too slow.
+- Increased the continuous animation-position increment from 0.5 to 0.75 source frames per rendered update. This is a 1.5x playback-speed increase while preserving per-update interpolation between source poses.
+- No model, topology, texture, UV, renderer, or timer changes.
+- Source commit: `71afddd49e0098806f5daf475e8eaa0e5c9a5907`; workflow trigger commit: `a33175c2b927eea348bbf3a2c4e9670fcde26ccb`.
+- Awaiting ARMv5/SIS workflow success and verified release asset; device test remains pending.

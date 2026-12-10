@@ -474,7 +474,7 @@ static void DrawTexturedModel(CFbsBitmap& aBitmap, const TModelData& aModel,
         const TInt d0=(TInt)(p0.iInvDepth*20000.0);
         const TInt d1=(TInt)(p1.iInvDepth*20000.0);
         const TInt d2=(TInt)(p2.iInvDepth*20000.0);
-        const TInt dDx=(TInt)(((TInt64)w0dx*(d0-d2)+(TInt64)w1dx*(d1-d2))>>16);
+        const TInt64 dDx=((TInt64)w0dx*(d0-d2)+(TInt64)w1dx*(d1-d2));
         for (TInt y=minY;y<=maxY;++y)
             {
             TInt w0=rowW0, w1=rowW1;
@@ -514,7 +514,7 @@ static void DrawTexturedModel(CFbsBitmap& aBitmap, const TModelData& aModel,
                             }
                         }
                     uq+=stepU; vq+=stepV;
-                    w0+=w0dx; w1+=w1dx; dQ+=((TInt64)dDx<<16);
+                    w0+=w0dx; w1+=w1dx; dQ+=dDx;
                     ++index;
                     }
                 }

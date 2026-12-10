@@ -17,8 +17,8 @@ struct TModelData {
 };
 #include "crypt3_prop_data.h"
 
-// Crypt3 first-person grid renderer. The original floor/ceiling/wall textures
-// are deliberately omitted in this lightweight N95 test; walls use flat RGB565.
+// Crypt3 first-person renderer with original wall-atlas and prop textures.
+// Floor and ceiling remain flat to keep the N95 workload manageable.
 static const TReal KMoveStep = 0.34;
 static const TReal KTurnSin = 0.139543;
 static const TReal KTurnCos = 0.990216;
@@ -36,13 +36,9 @@ static TBool IsWalkable(TReal x, TReal y)
     return KLevelWalkable[iy*KLevelWidth+ix] != 0;
     }
 
-static TUint16 WallColor(TReal distance, TInt side)
-    {
-    // Cheap distance fog and side shading; no texture sampling or per-pixel RGB math.
-    TInt shade=Clamp(220-(TInt)(distance*13.0)-(side?28:0),24,220);
-    TInt r=shade*3/4, g=shade*4/5, b=shade;
-    return (TUint16)(((r>>3)<<11)|((g>>2)<<5)|(b>>3));
-    }
+static TUint16 Convert444To565(TUint16 p)
+    { TInt r=(p>>8)&15,g=(p>>4)&15,b=p&15; return (TUint16)((((r<<1)|(r>>3))<<11)|(((g<<2)|(g>>2))<<5)|((b<<1)|(b>>3))); }
+static TInt WrapTex(TInt v,TInt n) { if(n<=0)return 0; v%=n; return v<0?v+n:v; }
 
 static void DrawCrypt3(CFbsBitmap& bitmap, TInt width, TInt height,
                        TReal posX, TReal posY, TReal dirX, TReal dirY,
@@ -94,44 +90,53 @@ static void DrawCrypt3(CFbsBitmap& bitmap, TInt width, TInt height,
         TInt wallHeight=(TInt)(height/distance);
         TInt top=Clamp(horizon-wallHeight/2,0,height-1);
         TInt bottom=Clamp(horizon+wallHeight/2,0,height-1);
-        TUint16 color=WallColor(distance,side);
-        for (TInt y=top;y<=bottom;++y) pixels[y*stride+x]=color;
+        TReal wallX=(side==0)?(posY+distance*rayY):(posX+distance*rayX);
+        wallX-=((TInt)wallX);
+        TInt texX=WrapTex((TInt)(wallX*KWallTextureWidth),KWallTextureWidth);
+        if ((side==0 && rayX>0) || (side==1 && rayY<0)) texX=KWallTextureWidth-1-texX;
+        for (TInt y=top;y<=bottom;++y)
+            {
+            TInt texY=Clamp((y-top)*KWallTextureHeight/Max(1,bottom-top+1),0,KWallTextureHeight-1);
+            TUint16 texel=KWallTexture[texY*KWallTextureWidth+texX];
+            TInt shade=Clamp(250-(TInt)(distance*10.0)-(side?24:0),50,250);
+            TInt r=((texel>>11)&31)*shade/250, g=((texel>>5)&63)*shade/250, b=(texel&31)*shade/250;
+            pixels[y*stride+x]=(TUint16)((r<<11)|(g<<5)|b);
+            }
         }
     }
 
 
-static TUint16 PropColor(TInt modelIndex)
-    {
-    static const TUint16 colors[7]={0x7BEF,0xA514,0xB286,0xC618,0x9CF3,0x8C51,0xD69A};
-    return colors[modelIndex%7];
-    }
-struct TPropVertex2D { TReal x; TReal y; TReal depth; };
+struct TPropVertex2D { TReal x; TReal y; TReal depth; TReal invDepth; };
 
 static void DrawPropTriangle(TUint16* pixels, TInt stride, TInt width, TInt height,
-                             const TReal* wallDepth,
+                             const TReal* wallDepth, const TModelData& model,
                              const TPropVertex2D& a, const TPropVertex2D& b,
-                             const TPropVertex2D& c, TUint16 color)
+                             const TPropVertex2D& c, TInt u0,TInt v0,TInt u1,TInt v1,TInt u2,TInt v2)
     {
     TReal area=(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
     if (area>-0.01 && area<0.01) return;
-    TInt minX=Clamp((TInt)Min(a.x,Min(b.x,c.x)),0,width-1);
-    TInt maxX=Clamp((TInt)Max(a.x,Max(b.x,c.x)),0,width-1);
-    TInt minY=Clamp((TInt)Min(a.y,Min(b.y,c.y)),0,height-1);
-    TInt maxY=Clamp((TInt)Max(a.y,Max(b.y,c.y)),0,height-1);
-    for (TInt y=minY;y<=maxY;++y)
-        for (TInt x=minX;x<=maxX;++x)
-            {
-            TReal px=x+0.5, py=y+0.5;
-            TReal w0=((b.x-px)*(c.y-py)-(b.y-py)*(c.x-px))/area;
-            TReal w1=((c.x-px)*(a.y-py)-(c.y-py)*(a.x-px))/area;
-            TReal w2=1.0-w0-w1;
-            if (w0<0.0 || w1<0.0 || w2<0.0) continue;
-            TReal depth=w0*a.depth+w1*b.depth+w2*c.depth;
-            if (depth>=wallDepth[x]) continue;
-            pixels[y*stride+x]=color;
-            }
+    TInt minX=Clamp((TInt)Min(a.x,Min(b.x,c.x)),0,width-1), maxX=Clamp((TInt)Max(a.x,Max(b.x,c.x)),0,width-1);
+    TInt minY=Clamp((TInt)Min(a.y,Min(b.y,c.y)),0,height-1), maxY=Clamp((TInt)Max(a.y,Max(b.y,c.y)),0,height-1);
+    TReal uz0=(u0/256.0)*a.invDepth,vz0=(v0/256.0)*a.invDepth;
+    TReal uz1=(u1/256.0)*b.invDepth,vz1=(v1/256.0)*b.invDepth;
+    TReal uz2=(u2/256.0)*c.invDepth,vz2=(v2/256.0)*c.invDepth;
+    for(TInt y=minY;y<=maxY;++y) for(TInt x=minX;x<=maxX;++x)
+        {
+        TReal px=x+0.5,py=y+0.5;
+        TReal w0=((b.x-px)*(c.y-py)-(b.y-py)*(c.x-px))/area;
+        TReal w1=((c.x-px)*(a.y-py)-(c.y-py)*(a.x-px))/area;
+        TReal w2=1.0-w0-w1;
+        if(w0<0.0||w1<0.0||w2<0.0) continue;
+        TReal inv=w0*a.invDepth+w1*b.invDepth+w2*c.invDepth;
+        if(inv<=0.0) continue;
+        TReal depth=1.0/inv;
+        if(depth>=wallDepth[x]||!model.texture) continue;
+        TReal u=(w0*uz0+w1*uz1+w2*uz2)/inv,v=(w0*vz0+w1*vz1+w2*vz2)/inv;
+        TInt tx=WrapTex((TInt)(u+0.5),model.textureWidth),ty=WrapTex((TInt)(v+0.5),model.textureHeight);
+        TUint16 texel=model.texture[ty*model.textureWidth+tx];
+        if(texel!=0x0F0F) pixels[y*stride+x]=Convert444To565(texel);
+        }
     }
-
 static void DrawCrypt3Props(TUint16* pixels, TInt width, TInt height,
                             TReal posX, TReal posY, TReal dirX, TReal dirY,
                             const TReal* wallDepth)
@@ -177,10 +182,10 @@ static void DrawCrypt3Props(TUint16* pixels, TInt width, TInt height,
             if (depth<0.18) depth=0.18;
             TReal lateral=vx*rightX+vy*rightY;
             projected[v].depth=depth;
+            projected[v].invDepth=1.0/depth;
             projected[v].x=width*0.5+lateral*KPropFocal/depth;
             projected[v].y=height*0.5-(lz+p.z-1.35)*KPropFocal/depth;
             }
-        TUint16 color=PropColor(p.modelIndex);
         for (TInt f=0;f<model.faceCount;++f)
             {
             const TModelFace& face=model.faces[f];
@@ -190,7 +195,7 @@ static void DrawCrypt3Props(TUint16* pixels, TInt width, TInt height,
             const TPropVertex2D& b=projected[face.b];
             const TPropVertex2D& c=projected[face.c];
             if (a.depth>KPropFarClip && b.depth>KPropFarClip && c.depth>KPropFarClip) continue;
-            DrawPropTriangle(pixels,stride,width,height,wallDepth,a,b,c,color);
+            DrawPropTriangle(pixels,stride,width,height,wallDepth,model,a,b,c,face.u0,face.v0,face.u1,face.v1,face.u2,face.v2);
             }
         }
     }

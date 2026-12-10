@@ -1,5 +1,5 @@
 name: Shadowkey Crypt3 first-person explorer with static props
-# Step195: 40 Hz sampling and 36 source animation frames per second
+# Step196: Crypt3 prop header generation newline fix
 
 on:
   push:

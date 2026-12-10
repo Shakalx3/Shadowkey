@@ -315,6 +315,11 @@ static TUint16 TinyGlyph(char c)
         case 'F': return 0x79E4;
         case 'P': return 0x7BE4;
         case 'S': return 0x79CF;
+        case 'C': return 0x79E6;
+        case 'U': return 0x6B6F;
+        case 'M': return 0x6F6F;
+        case 'A': return 0x7BED;
+        case 'R': return 0x7BE9;
         case '0': return 0x7B6F;
         case '1': return 0x2C97;
         case '2': return 0x73E7;
@@ -329,43 +334,54 @@ static TUint16 TinyGlyph(char c)
         }
     }
 
-static void DrawFpsOverlay(TUint16* pixels, TInt stride, TInt width,
-                           TInt height, TInt fps)
+static void DrawStatsOverlay(TUint16* pixels, TInt stride, TInt width,
+                              TInt height, TInt fps, TInt cpuPercent,
+                              TInt memoryKb)
     {
-    if (!pixels || width < 48 || height < 16) return;
+    if (!pixels || width < 64 || height < 38) return;
     if (fps < 0) fps = 0;
     if (fps > 99) fps = 99;
-    char text[5] = {'F','P','S',(char)('0'+fps/10),(char)('0'+fps%10)};
-    // Reserve a small opaque black panel so the diagnostic stays readable
-    // over both the stone backdrop and any future scene geometry.
-    for (TInt py=0; py<14 && py<height; ++py)
-        for (TInt px=0; px<44 && px<width; ++px)
+    if (cpuPercent < 0) cpuPercent = 0;
+    if (cpuPercent > 99) cpuPercent = 99;
+    if (memoryKb < 0) memoryKb = 0;
+    TInt memoryMb = memoryKb / 1024;
+    if (memoryMb > 999) memoryMb = 999;
+    char lines[3][6] = {
+        {'F','P','S',(char)('0'+fps/10),(char)('0'+fps%10),0},
+        {'C','P','U',(char)('0'+cpuPercent/10),(char)('0'+cpuPercent%10),0},
+        {'M','E','M',(char)('0'+memoryMb/100),(char)('0'+(memoryMb/10)%10),(char)('0'+memoryMb%10)}
+    };
+    for (TInt py=0; py<38 && py<height; ++py)
+        for (TInt px=0; px<64 && px<width; ++px)
             pixels[py*stride+px]=0x0000;
-    TInt x=2, y=2;
-    for (TInt n=0; n<5; ++n)
+    for (TInt line=0; line<3; ++line)
         {
-        TUint16 bits=TinyGlyph(text[n]);
-        for (TInt gy=0; gy<5; ++gy)
-            for (TInt gx=0; gx<3; ++gx)
-                if (bits & (1 << (14-(gy*3+gx))))
-                    {
-                    TInt px=x+gx*2, py=y+gy*2;
-                    if (px+1<width && py+1<height)
+        TInt x=2, y=1+line*12;
+        for (TInt n=0; n<6 && lines[line][n]; ++n)
+            {
+            TUint16 bits=TinyGlyph(lines[line][n]);
+            for (TInt gy=0; gy<5; ++gy)
+                for (TInt gx=0; gx<3; ++gx)
+                    if (bits & (1 << (14-(gy*3+gx))))
                         {
-                        pixels[py*stride+px]=0x07E0;
-                        pixels[py*stride+px+1]=0x07E0;
-                        pixels[(py+1)*stride+px]=0x07E0;
-                        pixels[(py+1)*stride+px+1]=0x07E0;
+                        TInt px=x+gx*2, py=y+gy*2;
+                        if (px+1<width && py+1<height)
+                            {
+                            pixels[py*stride+px]=0x07E0;
+                            pixels[py*stride+px+1]=0x07E0;
+                            pixels[(py+1)*stride+px]=0x07E0;
+                            pixels[(py+1)*stride+px+1]=0x07E0;
+                            }
                         }
-                    }
-        x+=8;
+            x+=8;
+            }
         }
     }
 
 static void DrawTexturedModel(CFbsBitmap& aBitmap, const TModelData& aModel,
                                TInt aWidth, TInt aHeight,
                                TReal aSinYaw, TReal aCosYaw, TReal aAnimationPosition,
-                               TInt aFps, TProjectedPoint* projected, TUint16* depth)
+                               TInt aFps, TInt aCpuPercent, TInt aMemoryKb, TProjectedPoint* projected, TUint16* depth)
     {
     if (aModel.vertexCount <= 0 || aModel.vertexCount > 2048 ||
         aModel.faceCount <= 0 || aModel.faceCount > 8192 ||
@@ -435,77 +451,64 @@ static void DrawTexturedModel(CFbsBitmap& aBitmap, const TModelData& aModel,
         TInt minY=ClampInt(Min((TInt)y0,Min((TInt)y1,(TInt)y2)),0,aHeight-1);
         TInt maxY=ClampInt(Max((TInt)y0,Max((TInt)y1,(TInt)y2)),0,aHeight-1);
 
-        // Each face stores independent UVs for its three corners, so seams
-        // and texture-atlas islands do not require duplicated mesh vertices.
-        TReal u0=face.u0/256.0, v0=face.v0/256.0;
-        TReal u1=face.u1/256.0, v1=face.v1/256.0;
-        TReal u2=face.u2/256.0, v2=face.v2/256.0;
-        TReal u0z=u0*p0.iInvDepth, v0z=v0*p0.iInvDepth;
-        TReal u1z=u1*p1.iInvDepth, v1z=v1*p1.iInvDepth;
-        TReal u2z=u2*p2.iInvDepth, v2z=v2*p2.iInvDepth;
-
-        // Evaluate barycentric coordinates once at the first pixel center,
-        // then step them across rows and columns. This removes the per-pixel
-        // cross products and divisions from the old bounding-box loop.
-        const TReal invArea=1.0/area;
-        const TReal w0dx=(y1-y2)*invArea;
-        const TReal w0dy=(x2-x1)*invArea;
-        const TReal w1dx=(y2-y0)*invArea;
-        const TReal w1dy=(x0-x2)*invArea;
-        const TReal startX=minX+0.5;
-        const TReal startY=minY+0.5;
-        TReal rowW0=((x1-startX)*(y2-startY)-(y1-startY)*(x2-startX))*invArea;
-        TReal rowW1=((x2-startX)*(y0-startY)-(y2-startY)*(x0-startX))*invArea;
-        const TReal invDepthDx=w0dx*p0.iInvDepth+w1dx*p1.iInvDepth-(w0dx+w1dx)*p2.iInvDepth;
-        const TReal uozDx=w0dx*u0z+w1dx*u1z-(w0dx+w1dx)*u2z;
-        const TReal vozDx=w0dx*v0z+w1dx*v1z-(w0dx+w1dx)*v2z;
+        // Fixed-point affine rasterizer (Q16.16 barycentric weights).
+        // UVs are interpolated in screen space; this deliberately trades a
+        // small amount of perspective accuracy for avoiding per-pixel float
+        // reciprocal/division on the ARMv5 CPU.
+        const TInt64 areaI=(TInt64)(x1-x0)*(y2-y0)-(TInt64)(y1-y0)*(x2-x0);
+        if (areaI == 0) continue;
+        const TInt64 q=65536;
+        const TInt w0dx=(TInt)(((TInt64)(y1-y2)*q)/areaI);
+        const TInt w0dy=(TInt)(((TInt64)(x2-x1)*q)/areaI);
+        const TInt w1dx=(TInt)(((TInt64)(y2-y0)*q)/areaI);
+        const TInt w1dy=(TInt)(((TInt64)(x0-x2)*q)/areaI);
+        const TInt64 sx2=(TInt64)minX*2+1;
+        const TInt64 sy2=(TInt64)minY*2+1;
+        const TInt64 den=areaI*2;
+        TInt rowW0=(TInt)((((TInt64)(2*x1-sx2)*(2*y2-sy2)-
+                            (TInt64)(2*y1-sy2)*(2*x2-sx2))*q)/den);
+        TInt rowW1=(TInt)((((TInt64)(2*x2-sx2)*(2*y0-sy2)-
+                            (TInt64)(2*y2-sy2)*(2*x0-sx2))*q)/den);
+        const TInt64 u0=(TInt64)face.u0, u1=(TInt64)face.u1, u2=(TInt64)face.u2;
+        const TInt64 v0=(TInt64)face.v0, v1=(TInt64)face.v1, v2=(TInt64)face.v2;
+        const TInt64 uDx=((TInt64)w0dx*(u0-u2)+(TInt64)w1dx*(u1-u2));
+        const TInt64 vDx=((TInt64)w0dx*(v0-v2)+(TInt64)w1dx*(v1-v2));
+        const TInt64 dDx=((TInt64)w0dx*(TInt)(p0.iInvDepth*20000.0)+
+                          (TInt64)w1dx*(TInt)(p1.iInvDepth*20000.0)-
+                          (TInt64)(w0dx+w1dx)*(TInt)(p2.iInvDepth*20000.0));
         for (TInt y=minY;y<=maxY;++y)
             {
-            TReal w0=rowW0;
-            TReal w1=rowW1;
-            TReal invDepthRow=(w0*p0.iInvDepth+w1*p1.iInvDepth+(1.0-w0-w1)*p2.iInvDepth);
-            TReal uozRow=w0*u0z+w1*u1z+(1.0-w0-w1)*u2z;
-            TReal vozRow=w0*v0z+w1*v1z+(1.0-w0-w1)*v2z;
-            TReal invDepth=invDepthRow;
-            TReal uoz=uozRow;
-            TReal voz=vozRow;
+            TInt w0=rowW0, w1=rowW1;
+            TInt64 uQ=(u0<<16)+(TInt64)w0*(u0-u2)+(TInt64)w1*(u1-u2);
+            TInt64 vQ=(v0<<16)+(TInt64)w0*(v0-v2)+(TInt64)w1*(v1-v2);
+            TInt64 dQ=((TInt64)(TInt)(p2.iInvDepth*20000.0)<<16)+
+                      (TInt64)w0*((TInt)(p0.iInvDepth*20000.0)-(TInt)(p2.iInvDepth*20000.0))+
+                      (TInt64)w1*((TInt)(p1.iInvDepth*20000.0)-(TInt)(p2.iInvDepth*20000.0));
             TInt index=y*stride+minX;
             for (TInt x=minX;x<=maxX;++x)
                 {
-                TReal w2=1.0-w0-w1;
-                // Quantized reciprocal depth keeps the z-buffer in 16 bits.
-                // The range covers the current camera near plane (0.7 units)
-                // with enough precision for this small mobile scene.
-                TInt depthKey=(TInt)(invDepth*20000.0+0.5);
-                if (w0 >= -0.001 && w1 >= -0.001 && w2 >= -0.001 &&
-                    depthKey > depth[index])
+                TInt w2=65536-w0-w1;
+                TInt depthKey=(TInt)(dQ>>16);
+                if (w0>=-66 && w1>=-66 && w2>=-66 && depthKey>depth[index])
                     {
-                    // One reciprocal serves both perspective-correct UVs.
-                    const TReal reciprocal=1.0/invDepth;
-                    TReal u=uoz*reciprocal;
-                    TReal v=voz*reciprocal;
-                    TInt tx=WrapTextureCoordinate((TInt)(u+0.5),aModel.textureWidth);
-                    TInt ty=WrapTextureCoordinate((TInt)(v+0.5),aModel.textureHeight);
+                    // UV values remain in the source's 8.8 texel units.
+                    TInt tx=WrapTextureCoordinate((TInt)(uQ>>24),aModel.textureWidth);
+                    TInt ty=WrapTextureCoordinate((TInt)(vQ>>24),aModel.textureHeight);
                     TUint16 texel=aModel.texture[ty*aModel.textureWidth+tx];
-                    // Preserve transparent texels and their existing depth.
-                    if (texel != 0x0F0F)
+                    if (texel!=0x0F0F)
                         {
                         pixels[index]=Convert444To565(texel);
                         depth[index]=(TUint16)Min(depthKey,65535);
                         }
                     }
-                w0+=w0dx;
-                w1+=w1dx;
-                invDepth+=invDepthDx;
-                uoz+=uozDx;
-                voz+=vozDx;
+                w0+=w0dx; w1+=w1dx;
+                uQ+=uDx; vQ+=vDx; dQ+=dDx;
                 ++index;
                 }
-            rowW0+=w0dy;
-            rowW1+=w1dy;
+            rowW0+=w0dy; rowW1+=w1dy;
             }
         }
-    DrawFpsOverlay(pixels,stride,aWidth,aHeight,aFps);
+    DrawStatsOverlay(pixels,stride,aWidth,aHeight,aFps,aCpuPercent,aMemoryKb);
     aBitmap.UnlockHeap(ETrue);
     }
 
@@ -583,7 +586,7 @@ static TInt RunViewer()
                         {
                         DrawTexturedModel(frame, KModels[0],
                                           size.iWidth, size.iHeight,
-                                          sinYaw, cosYaw, animationPosition, 0,
+                                          sinYaw, cosYaw, animationPosition, 0, 0, 0,
                                           projected, depth);
                         window.Invalidate(full);
                         session.Flush();
@@ -602,6 +605,8 @@ static TInt RunViewer()
                         fpsWindowStart.UniversalTime();
                         TInt fpsFrames = 0;
                         TInt displayedFps = 0;
+                        TInt displayedCpu = 0;
+                        TInt displayedMemoryKb = 0;
                         session.EventReady(&eventStatus);
                         session.RedrawReady(&redrawStatus);
                         timer.After(timerStatus, 50000);
@@ -662,10 +667,22 @@ static TInt RunViewer()
                                 animationPosition += 0.9; // restore Step195 playback rate while isolating the FPS HUD
                                 if (animationPosition >= Max(1, KModels[0].animationFrameCount))
                                     animationPosition -= Max(1, KModels[0].animationFrameCount);
+                                TTime renderStart;
+                                TTime renderEnd;
+                                renderStart.UniversalTime();
                                 DrawTexturedModel(frame, KModels[0],
                                                   size.iWidth, size.iHeight,
-                                                  sinYaw, cosYaw, animationPosition, displayedFps,
+                                                  sinYaw, cosYaw, animationPosition,
+                                                  displayedFps, displayedCpu, displayedMemoryKb,
                                                   projected, depth);
+                                renderEnd.UniversalTime();
+                                TInt64 renderUs=renderEnd.Int64()-renderStart.Int64();
+                                // CPU is the viewer's render-thread busy share of
+                                // the 25 ms update budget, not whole-device CPU load.
+                                displayedCpu=(TInt)Min((TInt64)99,(renderUs*100)/25000);
+                                TInt totalAlloc=0;
+                                User::AllocSize(totalAlloc);
+                                displayedMemoryKb=totalAlloc/1024;
                                 window.Invalidate(full);
                                 session.Flush();
                                 timer.After(timerStatus, 25000);

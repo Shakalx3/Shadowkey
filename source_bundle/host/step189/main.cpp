@@ -203,6 +203,67 @@ static void DrawCrypt3Props(TUint16* pixels, TInt width, TInt height,
         }
     }
 
+static const TUint8 KSmallGlyphs[13][5] = {
+    {7,5,5,5,7}, // 0
+    {2,6,2,2,7}, // 1
+    {7,1,7,4,7}, // 2
+    {7,1,7,1,7}, // 3
+    {5,5,7,1,1}, // 4
+    {7,4,7,1,7}, // 5
+    {7,4,7,5,7}, // 6
+    {7,1,1,1,1}, // 7
+    {7,5,7,5,7}, // 8
+    {7,5,7,1,7}, // 9
+    {6,5,6,5,5}, // F
+    {6,5,6,4,4}, // P
+    {3,4,2,1,6}  // S
+};
+
+static void DrawFpsOverlay(TUint16* pixels, TInt width, TInt height, TInt fps)
+    {
+    if (!pixels || width<40 || height<12) return;
+    TInt stride=CFbsBitmap::ScanLineLength(width,EColor64K)/2;
+    const TUint16 green=0x07E0;
+    TInt x=5, y=5;
+    const TInt scale=2;
+    const TInt text[4]={10,11,12, -1};
+    for(TInt n=0;n<4;++n)
+        {
+        TInt glyph=text[n];
+        if(glyph<0) { x+=2*scale; continue; }
+        for(TInt gy=0;gy<5;++gy)
+            for(TInt gx=0;gx<3;++gx)
+                if(KSmallGlyphs[glyph][gy]&(1<<(2-gx)))
+                    for(TInt sy=0;sy<scale;++sy)
+                        for(TInt sx=0;sx<scale;++sx)
+                            {
+                            TInt px=x+gx*scale+sx, py=y+gy*scale+sy;
+                            if(px>=0&&px<width&&py>=0&&py<height) pixels[py*stride+px]=green;
+                            }
+        x+=4*scale;
+        }
+    if(fps<0) fps=0;
+    if(fps>999) fps=999;
+    TInt divisor=(fps>=100)?100:((fps>=10)?10:1);
+    TInt digits=(fps>=100)?3:((fps>=10)?2:1);
+    for(TInt d=0;d<digits;++d)
+        {
+        TInt digit=(fps/divisor)%10;
+        for(TInt gy=0;gy<5;++gy)
+            for(TInt gx=0;gx<3;++gx)
+                if(KSmallGlyphs[digit][gy]&(1<<(2-gx)))
+                    for(TInt sy=0;sy<scale;++sy)
+                        for(TInt sx=0;sx<scale;++sx)
+                            {
+                            TInt px=x+gx*scale+sx, py=y+gy*scale+sy;
+                            if(px>=0&&px<width&&py>=0&&py<height) pixels[py*stride+px]=green;
+                            }
+        x+=4*scale;
+        divisor/=10;
+        if(divisor<1) divisor=1;
+        }
+    }
+
 static void DrawFrame(RWindow& window, CWindowGc& gc, const TRect& full,
                       CFbsBitmap& bitmap)
     {
@@ -252,6 +313,8 @@ static TInt RunViewer()
                     TReal dirX=-0.995, dirY=0.020;
                     CFbsBitmap frame;
                     TReal* wallDepth=new TReal[size.iWidth];
+                    TInt fpsValue=0, fpsFrames=0;
+                    TTime fpsWindowStart; fpsWindowStart.HomeTime();
                     if (!wallDepth) error=KErrNoMemory;
                     if (error==KErrNone) error=frame.Create(size,EColor64K);
                     if (error==KErrNone)
@@ -318,7 +381,7 @@ static TInt RunViewer()
                                 {
                                 frame.LockHeap(ETrue);
                                 TUint16* pixels=reinterpret_cast<TUint16*>(frame.DataAddress());
-                                if (pixels) { DrawCrypt3(frame,size.iWidth,size.iHeight,posX,posY,dirX,dirY,pixels,wallDepth); DrawCrypt3Props(pixels,size.iWidth,size.iHeight,posX,posY,dirX,dirY,wallDepth); }
+                                if (pixels) { DrawCrypt3(frame,size.iWidth,size.iHeight,posX,posY,dirX,dirY,pixels,wallDepth); DrawCrypt3Props(pixels,size.iWidth,size.iHeight,posX,posY,dirX,dirY,wallDepth); fpsFrames++; TTime fpsNow; fpsNow.HomeTime(); TInt64 fpsElapsed=(fpsNow.MicroSecondsFrom(fpsWindowStart)).Int64(); if(fpsElapsed>=1000000) { fpsValue=(TInt)((fpsFrames*1000000LL)/fpsElapsed); fpsFrames=0; fpsWindowStart=fpsNow; } DrawFpsOverlay(pixels,size.iWidth,size.iHeight,fpsValue); }
                                 frame.UnlockHeap(ETrue);
                                 window.Invalidate(full);
                                 session.Flush();

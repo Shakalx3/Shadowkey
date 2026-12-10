@@ -729,3 +729,14 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - No model, topology, texture, UV, renderer, or timer changes.
 - Source commit: `71afddd49e0098806f5daf475e8eaa0e5c9a5907`; workflow trigger commit: `a33175c2b927eea348bbf3a2c4e9670fcde26ccb`.
 - Awaiting ARMv5/SIS workflow success and verified release asset; device test remains pending.
+
+
+## 2026-12-10 — Step194 higher-rate interpolated animation
+
+- User confirmed Step193 works and requested a slightly faster animation with more intermediate poses.
+- Increased the render/update timer from 33,333 us (~30 Hz) to 25,000 us (40 Hz), creating 33% more animation samples per second if the N95 can sustain the workload.
+- Increased source-animation progression from 0.75 to 0.675 frame per update. At 40 updates/s this is 27 source frames/s versus 22.5 in Step193, a 20% playback-speed increase.
+- Reduced per-update yaw increment proportionally (stepSin 0.017451, stepCos 0.999848) to keep model rotation speed approximately unchanged despite the higher update rate.
+- Initial timer delay adjusted from 66,666 us to 50,000 us.
+- Source commit: `f24b355dc9a64ffa930e9a7d3db736cab156d5db`; workflow trigger commit: `d6b1c8de45cfc7fd7b664786793cda37a181eeb8`.
+- Main risk: CPU software rasterizer may not sustain 40 Hz on N95; the shorter timer is a requested sampling target, not a measured frame-rate guarantee. Device test required.

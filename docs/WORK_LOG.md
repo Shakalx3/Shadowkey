@@ -1002,3 +1002,17 @@ After that, proceed incrementally with scene loading, camera controls, and playe
 - SHA-256: 62E40AD42A22B4ADDB3EF2EF1F4DCF4AC00A5B22144669EEAF4A747309FB6F13.
 - Download: https://github.com/Shakalx3/Shadowkey/releases/download/shadowkey-crypt3-firstperson-sis-48510972512/ShadowkeyCrypt3-48510972512.sis
 - Physical installation is still unverified. If this also fails, stop changing UIDs blindly; inspect the SIS package structure/signing/capabilities and Symbian package-manager logs or test a minimal known-good SIS against this device.
+
+
+## 2026-12-10 — Crypt3 prop orientation, close-range projection, and controls
+
+- Device feedback on SIS 48510972512: installation and scene rendering succeeded. User reported reversed left/right turning; FPS drops when looking at barrel/iron maiden; chest/crate disappear when viewed head-on/approached; iron maiden and barrels appear lying on the floor. User also got lost in the dungeon and did not find other props.
+- Inspected `source_bundle/host/step189/main.cpp` and `tools/export_native_crypt3_props.py`. Confirmed left/right rotation sign was opposite the intended control mapping. Confirmed prop projection clamps vertices in front of camera plane to an artificial near depth (0.18), which can create enormous projected triangles and excessive per-pixel raster work; this also causes unstable close-up behavior.
+- Changed left/right rotation sign. Changed prop local-axis mapping to treat model Y as vertical and X/Z as the horizontal plane (working hypothesis based on the sideways-looking props; device validation required). Added conservative triangle rejection if any vertex is closer than 0.28 to the camera to prevent near-plane projection blow-up. This is a temporary safety measure, not full polygon near-plane clipping; close-up portions may be omitted.
+- Commit: d715afb8cf95fb05cd556948194e023afdfb65d2.
+- GitHub Actions run 48521742549: build-e32 and package-sis both succeeded.
+- Release: shadowkey-crypt3-firstperson-sis-48521742549.
+- Asset: ShadowkeyCrypt3-48521742549.sis, 53,044 bytes.
+- SHA-256: 102490ADB416DB82EA66795BB990EE9E8A9726520F454A706B8771C5A3C8FCFB.
+- Download: https://github.com/Shakalx3/Shadowkey/releases/download/shadowkey-crypt3-firstperson-sis-48521742549/ShadowkeyCrypt3-48521742549.sis
+- Device verification pending. Next test: confirm left/right, prop upright orientation, head-on visibility, and FPS near props. Do not claim the performance issue is fully solved; the change removes a major near-plane worst case but the per-pixel floating-point rasterizer remains expensive.

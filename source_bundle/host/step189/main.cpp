@@ -454,11 +454,19 @@ static void DrawTexturedModel(CFbsBitmap& aBitmap, const TModelData& aModel,
     }
 
 static void DrawCurrentFrame(RWindow& aWindow, CWindowGc& aGc,
-                             const TRect& aRect, CFbsBitmap& aBitmap)
+                             const TRect& aRect, CFbsBitmap& aBitmap,
+                             TInt aFps)
     {
     aWindow.BeginRedraw(aRect);
     aGc.Activate(aWindow);
     aGc.BitBlt(TPoint(0,0), &aBitmap);
+    TBuf<16> fpsText;
+    _LIT(KFpsFormat, "%d FPS");
+    fpsText.Format(KFpsFormat, aFps);
+    aGc.SetPenColor(TRgb(0,0,0));
+    aGc.DrawText(fpsText, TPoint(5,19));
+    aGc.SetPenColor(TRgb(120,255,120));
+    aGc.DrawText(fpsText, TPoint(4,18));
     aGc.Deactivate();
     aWindow.EndRedraw();
     }
@@ -529,6 +537,10 @@ static TInt RunViewer()
                         TRequestStatus eventStatus;
                         TRequestStatus redrawStatus;
                         TRequestStatus timerStatus;
+                        TTime fpsWindowStart;
+                        fpsWindowStart.UniversalTime();
+                        TInt fpsFrames = 0;
+                        TInt displayedFps = 0;
                         session.EventReady(&eventStatus);
                         session.RedrawReady(&redrawStatus);
                         timer.After(timerStatus, 50000);
@@ -542,7 +554,17 @@ static TInt RunViewer()
                                 TWsRedrawEvent redrawEvent;
                                 session.GetRedraw(redrawEvent);
                                 TRect redraw = redrawEvent.Rect();
-                                DrawCurrentFrame(window, gc, redraw, frame);
+                                TTime fpsNow;
+                                fpsNow.UniversalTime();
+                                ++fpsFrames;
+                                TInt64 fpsElapsed = fpsNow.Int64() - fpsWindowStart.Int64();
+                                if (fpsElapsed >= 1000000)
+                                    {
+                                    displayedFps = (TInt)(((TInt64)fpsFrames * 1000000) / fpsElapsed);
+                                    fpsFrames = 0;
+                                    fpsWindowStart = fpsNow;
+                                    }
+                                DrawCurrentFrame(window, gc, redraw, frame, displayedFps);
                                 session.Flush();
                                 session.RedrawReady(&redrawStatus);
                                 }
@@ -576,7 +598,7 @@ static TInt RunViewer()
                                     }
                                 // Half a source frame per rendered update gives
                                 // one interpolated midpoint between each original pose.
-                                animationPosition += 0.9; // 36 source frames/s at 40 updates/s; retain 10% interpolation
+                                animationPosition += 0.99; // 39.6 source frames/s at 40 updates/s; retain interpolation
                                 if (animationPosition >= Max(1, KModels[0].animationFrameCount))
                                     animationPosition -= Max(1, KModels[0].animationFrameCount);
                                 DrawTexturedModel(frame, KModels[0],

@@ -1,5 +1,5 @@
 name: Shadowkey first dungeon scene — Goblin NPC ARMv5 SIS
-# Step192: continuous vertex interpolation between embedded animation poses
+# Step193: 1.5x playback speed with continuous vertex interpolation
 
 on:
   push:

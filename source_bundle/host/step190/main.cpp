@@ -207,4 +207,4 @@ static TInt Run() {
     return err;
 }
 }
-GLDEF_C TInt E32Main(){return Run();}
+int main(){return Run();}

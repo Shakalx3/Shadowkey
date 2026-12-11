@@ -193,7 +193,8 @@ static void DrawTopDownDiagnostic(TUint16* pixels, TInt width, TInt height)
         pixels[y*stride+left+mapSize-1]=0xFFFF;
         }
     }
-\n// Diagnostic Step210: draw one bright screen-space marker for every original prop placement.
+
+// Diagnostic Step210: draw one bright screen-space marker for every original prop placement.
 // This deliberately restores the Step208 coordinate convention: X/Y are the map plane,
 // Z is vertical. Markers are drawn over walls; no wall-depth test is performed.
 static void DrawCrypt3Props(TUint16* pixels, TInt width, TInt height,

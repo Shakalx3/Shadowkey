@@ -161,6 +161,40 @@ static void DrawPropTriangle(TUint16* pixels, TInt stride, TInt width, TInt heig
         }
     }
 
+static void DrawMiniMap(TUint16* pixels, TInt width, TInt height, TReal posX, TReal posY, TReal dirX, TReal dirY)
+    {
+    if (!pixels || width<80 || height<100) return;
+    TInt stride=CFbsBitmap::ScanLineLength(width,EColor64K)/2;
+    const TInt mapSize=64, margin=5;
+    TInt left=width-mapSize-margin, top=margin+18;
+    if(left<0 || top+mapSize>=height) return;
+    // Opaque dark panel and a one-pixel frame.
+    for(TInt y=top-2;y<top+mapSize+2;++y)
+        for(TInt x=left-2;x<left+mapSize+2;++x)
+            if(x>=0&&x<width&&y>=0&&y<height)
+                pixels[y*stride+x]=(x==left-2||x==left+mapSize+1||y==top-2||y==top+mapSize+1)?0xFFFF:0x0000;
+    for(TInt sy=0;sy<mapSize;++sy)
+        for(TInt sx=0;sx<mapSize;++sx)
+            {
+            TInt mx=sx*KLevelWidth/mapSize;
+            TInt my=(mapSize-1-sy)*KLevelHeight/mapSize;
+            pixels[(top+sy)*stride+left+sx]=KLevelWalkable[my*KLevelWidth+mx]?0xCE79:0x4208;
+            }
+    TInt px=left+Clamp((TInt)(posX*KLevelWidth/mapSize),0,mapSize-1);
+    TInt py=top+Clamp(mapSize-1-(TInt)(posY*KLevelHeight/mapSize),0,mapSize-1);
+    // Player dot and a short heading ray, both bright green.
+    for(TInt oy=-2;oy<=2;++oy)
+        for(TInt ox=-2;ox<=2;++ox)
+            if(px+ox>=left&&px+ox<left+mapSize&&py+oy>=top&&py+oy<top+mapSize)
+                pixels[(py+oy)*stride+px+ox]=0x07E0;
+    for(TInt n=1;n<=7;++n)
+        {
+        TInt hx=px+(TInt)(dirX*n), hy=py-(TInt)(dirY*n);
+        if(hx>=left&&hx<left+mapSize&&hy>=top&&hy<top+mapSize)
+            pixels[hy*stride+hx]=0xF800;
+        }
+    }
+
 static void DrawTopDownDiagnostic(TUint16* pixels, TInt width, TInt height)
     {
     if (!pixels || width<=0 || height<=0) return;
@@ -359,7 +393,7 @@ static TInt RunViewer()
                         frame.LockHeap(ETrue);
                         TUint16* pixels=reinterpret_cast<TUint16*>(frame.DataAddress());
                         if (!pixels) error=KErrNoMemory;
-                        else { DrawTopDownDiagnostic(pixels,size.iWidth,size.iHeight); }
+                        else { DrawCrypt3(frame,size.iWidth,size.iHeight,posX,posY,dirX,dirY,pixels,wallDepth); DrawCrypt3Props(pixels,size.iWidth,size.iHeight,posX,posY,dirX,dirY,wallDepth); DrawMiniMap(pixels,size.iWidth,size.iHeight,posX,posY,dirX,dirY); DrawFpsOverlay(pixels,size.iWidth,size.iHeight,0); }
                         frame.UnlockHeap(ETrue);
                         }
                     const TRect full(0,0,size.iWidth,size.iHeight);
@@ -418,7 +452,7 @@ static TInt RunViewer()
                                 {
                                 frame.LockHeap(ETrue);
                                 TUint16* pixels=reinterpret_cast<TUint16*>(frame.DataAddress());
-                                if (pixels) { DrawTopDownDiagnostic(pixels,size.iWidth,size.iHeight); fpsFrames++; TTime fpsNow; fpsNow.HomeTime(); TInt64 fpsElapsed=(fpsNow.MicroSecondsFrom(fpsWindowStart)).Int64(); if(fpsElapsed>=1000000) { fpsValue=(TInt)((fpsFrames*1000000LL)/fpsElapsed); fpsFrames=0; fpsWindowStart=fpsNow; } DrawFpsOverlay(pixels,size.iWidth,size.iHeight,fpsValue); }
+                                if (pixels) { DrawCrypt3(frame,size.iWidth,size.iHeight,posX,posY,dirX,dirY,pixels,wallDepth); DrawCrypt3Props(pixels,size.iWidth,size.iHeight,posX,posY,dirX,dirY,wallDepth); DrawMiniMap(pixels,size.iWidth,size.iHeight,posX,posY,dirX,dirY); fpsFrames++; TTime fpsNow; fpsNow.HomeTime(); TInt64 fpsElapsed=(fpsNow.MicroSecondsFrom(fpsWindowStart)).Int64(); if(fpsElapsed>=1000000) { fpsValue=(TInt)((fpsFrames*1000000LL)/fpsElapsed); fpsFrames=0; fpsWindowStart=fpsNow; } DrawFpsOverlay(pixels,size.iWidth,size.iHeight,fpsValue); }
                                 frame.UnlockHeap(ETrue);
                                 window.Invalidate(full);
                                 session.Flush();

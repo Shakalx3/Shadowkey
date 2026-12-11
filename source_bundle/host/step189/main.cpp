@@ -177,11 +177,11 @@ static void DrawMiniMap(TUint16* pixels, TInt width, TInt height, TReal posX, TR
         for(TInt sx=0;sx<mapSize;++sx)
             {
             TInt mx=sx*KLevelWidth/mapSize;
-            TInt my=(mapSize-1-sy)*KLevelHeight/mapSize;
+            TInt my=sy*KLevelHeight/mapSize;
             pixels[(top+sy)*stride+left+sx]=KLevelWalkable[my*KLevelWidth+mx]?0xCE79:0x4208;
             }
     TInt px=left+Clamp((TInt)(posX*KLevelWidth/mapSize),0,mapSize-1);
-    TInt py=top+Clamp(mapSize-1-(TInt)(posY*KLevelHeight/mapSize),0,mapSize-1);
+    TInt py=top+Clamp((TInt)(posY*KLevelHeight/mapSize),0,mapSize-1);
     // Player dot and a short heading ray, both bright green.
     for(TInt oy=-2;oy<=2;++oy)
         for(TInt ox=-2;ox<=2;++ox)
@@ -189,7 +189,7 @@ static void DrawMiniMap(TUint16* pixels, TInt width, TInt height, TReal posX, TR
                 pixels[(py+oy)*stride+px+ox]=0x07E0;
     for(TInt n=1;n<=7;++n)
         {
-        TInt hx=px+(TInt)(dirX*n), hy=py-(TInt)(dirY*n);
+        TInt hx=px+(TInt)(dirX*n), hy=py+(TInt)(dirY*n);
         if(hx>=left&&hx<left+mapSize&&hy>=top&&hy<top+mapSize)
             pixels[hy*stride+hx]=0xF800;
         }

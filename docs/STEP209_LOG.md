@@ -27,3 +27,13 @@ Date: 2026-12-11
 - Build and SIS publication for this follow-up: pending.
 - Nokia N95 test: pending.
 - Expected diagnostic: props should now be projected using the same X/Z ground plane used by sorting and center-depth, with entity Y treated as vertical. Device validation is required.
+
+
+## Step210 — prop placement marker diagnostic
+
+- Restored the pre-Step209 / Step208 world-placement convention for the diagnostic: entity X/Y are treated as the horizontal map plane; entity Z is treated as vertical.
+- Replaced textured 3D prop mesh rendering with bright screen-space diamond markers at each prop entity origin. Colors alternate magenta, cyan, and yellow, with a white center pixel.
+- Marker rendering intentionally ignores wall-depth occlusion and is drawn after the wall pass, so markers should remain visible even when their positions fall behind walls.
+- The diagnostic uses the original entity placements and does not alter coordinates, yaw, mesh data, or player movement.
+- Device test should reveal whether the original placement convention returns the previously visible barrel marker and where the other prop origins project.
+- Build and SIS validation: pending.

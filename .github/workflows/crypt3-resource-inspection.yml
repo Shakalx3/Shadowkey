@@ -5,6 +5,7 @@ on:
       - 'tools/inspect_crypt3_resources.py'
       - 'tools/export_crypt3_texture.py'
       - 'tools/export_crypt3_map.py'
+      - 'tools/export_crypt3_jpeg.py'
       - 'tools/export_crypt3_grid.py'
       - 'source_bundle/shadowkey_step35_work/game_assets/The_Elder_Scrolls_Travels_Shadowkey/system/apps/6R51/Crypt3.zcp'
       - 'source_bundle/shadowkey_step35_work/game_assets/The_Elder_Scrolls_Travels_Shadowkey/system/apps/6R51/Crypt3.pth'
@@ -25,6 +26,8 @@ jobs:
           python3 tools/inspect_crypt3_resources.py "$ZONE"
           python3 tools/export_crypt3_texture.py "$ZONE"
           python3 tools/export_crypt3_map.py "$ZONE"
+          python3 -m pip install pillow
+          python3 tools/export_crypt3_jpeg.py
           python3 tools/export_crypt3_grid.py "$ZONE"
           python3 tools/probe_models_huge.py "$ZONE"
           python3 tools/inspect_models_huge_record0.py "$ZONE"
@@ -47,6 +50,8 @@ jobs:
             source_bundle/shadowkey_step35_work/game_assets/The_Elder_Scrolls_Travels_Shadowkey/system/apps/6R51/Crypt3_path.json
             source_bundle/shadowkey_step35_work/game_assets/The_Elder_Scrolls_Travels_Shadowkey/system/apps/6R51/Crypt3_entity_path_map.svg
             source_bundle/shadowkey_step35_work/game_assets/The_Elder_Scrolls_Travels_Shadowkey/system/apps/6R51/Crypt3_entity_path_map.html
+            source_bundle/shadowkey_step35_work/game_assets/The_Elder_Scrolls_Travels_Shadowkey/system/apps/6R51/Crypt3_topdown_props.jpg
+            source_bundle/shadowkey_step35_work/game_assets/The_Elder_Scrolls_Travels_Shadowkey/system/apps/6R51/Crypt3_topdown_props.txt
             source_bundle/shadowkey_step35_work/game_assets/The_Elder_Scrolls_Travels_Shadowkey/system/apps/6R51/Crypt3_grid_field0.bmp
             source_bundle/shadowkey_step35_work/game_assets/The_Elder_Scrolls_Travels_Shadowkey/system/apps/6R51/Crypt3_grid_field1.bmp
             source_bundle/shadowkey_step35_work/game_assets/The_Elder_Scrolls_Travels_Shadowkey/system/apps/6R51/Crypt3_grid_tile_ids.bmp

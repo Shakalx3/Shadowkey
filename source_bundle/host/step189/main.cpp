@@ -82,7 +82,7 @@ static void DrawCrypt3(CFbsBitmap& bitmap, TInt width, TInt height,
             else { sideY+=deltaY; mapY+=stepY; side=1; }
             if (mapX<0 || mapY<0 || mapX>=KLevelWidth || mapY>=KLevelHeight)
                 { hit=ETrue; break; }
-            if (!KLevelWalkable[mapY*KLevelWidth+mapX])
+            if (!KLevelWalkable[mapY*KLevelWidth+mapX] && !PropOccupiesCell(mapX,mapY))
                 { hit=ETrue; break; }
             }
         if (!hit) continue;
@@ -156,6 +156,7 @@ static void DrawPropTriangle(TUint16* pixels, TInt stride, TInt width, TInt heig
         TReal inv=w0*a.invDepth+w1*b.invDepth+w2*c.invDepth;
         if(inv<=0.0) continue;
         TReal depth=1.0/inv;
+        if(depth>=wallDepth[x]) continue;
         if(!model.texture) continue;
         TReal u=(w0*uz0+w1*uz1+w2*uz2)/inv,v=(w0*vz0+w1*vz1+w2*vz2)/inv;
         TInt tx=WrapTex((TInt)(u+0.5),model.textureWidth),ty=WrapTex((TInt)(v+0.5),model.textureHeight);
@@ -228,6 +229,30 @@ static void DrawTopDownDiagnostic(TUint16* pixels, TInt width, TInt height)
         {
         pixels[y*stride+left]=0xFFFF;
         pixels[y*stride+left+mapSize-1]=0xFFFF;
+        }
+    }
+
+static void BuildPropCollisionMask()
+    {
+    Mem::FillZ(KPropCollisionMask,sizeof(KPropCollisionMask));
+    TInt count=Min(KCrypt3PropCount,64);
+    for(TInt i=0;i<count;++i)
+        {
+        const TCrypt3PropPlacement& p=KCrypt3PropPlacements[i];
+        const TModelData& model=KCrypt3PropModels[p.modelIndex];
+        if(!model.vertices || model.vertexCount<=0) continue;
+        TReal cs=1.0,sn=0.0; Math::Sin(sn,p.yaw); Math::Cos(cs,p.yaw);
+        TReal minX=1.0e9,maxX=-1.0e9,minY=1.0e9,maxY=-1.0e9;
+        for(TInt v=0;v<model.vertexCount;++v)
+            {
+            TReal lx=model.vertices[v].x/256.0,lz=model.vertices[v].z/256.0;
+            TReal wx=p.x+lx*cs-lz*sn, wy=p.y+lx*sn+lz*cs;
+            if(wx<minX)minX=wx; if(wx>maxX)maxX=wx;
+            if(wy<minY)minY=wy; if(wy>maxY)maxY=wy;
+            }
+        TInt x0=Clamp((TInt)minX-1,0,KLevelWidth-1), x1=Clamp((TInt)maxX+1,0,KLevelWidth-1);
+        TInt y0=Clamp((TInt)minY-1,0,KLevelHeight-1), y1=Clamp((TInt)maxY+1,0,KLevelHeight-1);
+        for(TInt y=y0;y<=y1;++y) for(TInt x=x0;x<=x1;++x) KPropCollisionMask[y*KLevelWidth+x]=1;
         }
     }
 
@@ -476,7 +501,8 @@ static TInt RunViewer()
                     window.Activate();
 
                     // Start at the first Crypt3 path point, facing toward point two.
-                    BuildPropCollisionMask();\n                    TReal posX=108.40, posY=69.70;
+                    TReal posX=108.40, posY=69.70;
+                    BuildPropCollisionMask();
                     TReal dirX=-0.995, dirY=0.020;
                     CFbsBitmap frame;
                     TReal* wallDepth=new TReal[size.iWidth];

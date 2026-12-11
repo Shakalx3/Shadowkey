@@ -173,7 +173,7 @@ static void DrawCrypt3Props(TUint16* pixels, TInt width, TInt height,
     for (TInt i=0;i<count;++i)
         {
         const TCrypt3PropPlacement& p=KCrypt3PropPlacements[i];
-        TReal dx=p.x-posX, dy=p.y-posY;
+        TReal dx=p.x-posX, dy=p.z-posY;
         distances[i]=dx*dx+dy*dy;
         order[i]=i;
         }
@@ -185,7 +185,7 @@ static void DrawCrypt3Props(TUint16* pixels, TInt width, TInt height,
     for (TInt n=0;n<count;++n)
         {
         const TCrypt3PropPlacement& p=KCrypt3PropPlacements[order[n]];
-        TReal dx=p.x-posX, dy=p.y-posY;
+        TReal dx=p.x-posX, dy=p.z-posY;
         TReal centerDepth=dx*dirX+dy*dirY;
         if (centerDepth<=0.25 || centerDepth>KPropFarClip) continue;
         const TModelData& model=KCrypt3PropModels[p.modelIndex];
@@ -203,7 +203,7 @@ static void DrawCrypt3Props(TUint16* pixels, TInt width, TInt height,
             TReal vx=(p.x+rx)-posX, vy=(p.y+ry)-posY;
             camera[v].depth=vx*dirX+vy*dirY;
             camera[v].lateral=vx*rightX+vy*rightY;
-            camera[v].vertical=ly+p.z-1.35;
+            camera[v].vertical=ly+p.y-1.35;
             }
         for (TInt f=0;f<model.faceCount;++f)
             {

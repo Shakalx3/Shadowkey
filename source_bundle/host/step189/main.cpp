@@ -228,49 +228,96 @@ static void DrawTopDownDiagnostic(TUint16* pixels, TInt width, TInt height)
         }
     }
 
-// Diagnostic Step210: draw one bright screen-space marker for every original prop placement.
-// This deliberately restores the Step208 coordinate convention: X/Y are the map plane,
-// Z is vertical. Markers are drawn over walls; no wall-depth test is performed.
+// Step217: restore textured 3D prop models using verified X/Y world-plane mapping.
 static void DrawCrypt3Props(TUint16* pixels, TInt width, TInt height,
                             TReal posX, TReal posY, TReal dirX, TReal dirY,
                             const TReal* wallDepth)
     {
-    (void)wallDepth;
-    if (!pixels || width<=0 || height<=0) return;
+    if (!pixels || !wallDepth) return;
     TInt stride=CFbsBitmap::ScanLineLength(width,EColor64K)/2;
     TReal rightX=-dirY, rightY=dirX;
-    const TInt count=Min(KCrypt3PropCount,64);
+    TInt order[64];
+    TReal distances[64];
+    TInt count=Min(KCrypt3PropCount,64);
     for (TInt i=0;i<count;++i)
         {
         const TCrypt3PropPlacement& p=KCrypt3PropPlacements[i];
-        // Step208 placement convention, retained intentionally for this diagnostic.
-        TReal dx=p.x-posX, dy=p.y-posY;
-        TReal depth=dx*dirX+dy*dirY;
-        if (depth<=0.12 || depth>18.0) continue;
-        TReal lateral=dx*rightX+dy*rightY;
-        TReal vertical=p.z-1.35;
-        TInt sx=(TInt)(width*0.5+lateral*KPropFocal/depth);
-        TInt sy=(TInt)(height*0.5-vertical*KPropFocal/depth);
-        if (sx < -16 || sx >= width+16 || sy < -16 || sy >= height+16) continue;
-        TInt radius=Clamp((TInt)(42.0/depth),4,12);
-        // Alternating vivid colors make individual placement points easy to distinguish.
-        TUint16 color=(i%3==0)?0xF81F:((i%3==1)?0x07FF:0xFFE0);
-        for (TInt oy=-radius;oy<=radius;++oy)
-            for (TInt ox=-radius;ox<=radius;++ox)
+        TReal dx=p.x-posX, dy=p.z-posY;
+        distances[i]=dx*dx+dy*dy;
+        order[i]=i;
+        }
+    for (TInt i=0;i<count;++i)
+        for (TInt j=i+1;j<count;++j)
+            if (distances[order[j]]>distances[order[i]])
+                { TInt t=order[i]; order[i]=order[j]; order[j]=t; }
+
+    for (TInt n=0;n<count;++n)
+        {
+        const TCrypt3PropPlacement& p=KCrypt3PropPlacements[order[n]];
+        TReal dx=p.x-posX, dy=p.z-posY;
+        TReal centerDepth=dx*dirX+dy*dirY;
+        if (centerDepth<=0.25 || centerDepth>KPropFarClip) continue;
+        const TModelData& model=KCrypt3PropModels[p.modelIndex];
+        if (!model.vertices || !model.faces || model.vertexCount<=0 || model.vertexCount>64) continue;
+        TPropClipVertex camera[64];
+        TReal cs=1.0, sn=0.0;
+        Math::Sin(sn,p.yaw);
+        Math::Cos(cs,p.yaw);
+        for (TInt v=0;v<model.vertexCount;++v)
+            {
+            const TModelVertex& src=model.vertices[v];
+            TReal lx=src.x/256.0, ly=src.y/256.0, lz=src.z/256.0;
+            TReal rx=lx*cs-lz*sn;
+            TReal ry=lx*sn+lz*cs;
+            TReal vx=(p.x+rx)-posX, vy=(p.y+ry)-posY;
+            camera[v].depth=vx*dirX+vy*dirY;
+            camera[v].lateral=vx*rightX+vy*rightY;
+            camera[v].vertical=ly+p.y-1.35;
+            }
+        for (TInt f=0;f<model.faceCount;++f)
+            {
+            const TModelFace& face=model.faces[f];
+            if (face.a<0 || face.b<0 || face.c<0 ||
+                face.a>=model.vertexCount || face.b>=model.vertexCount || face.c>=model.vertexCount) continue;
+            TPropClipVertex input[3], output[4];
+            TInt indices[3]={face.a,face.b,face.c};
+            TInt uv[3][2]={{face.u0,face.v0},{face.u1,face.v1},{face.u2,face.v2}};
+            for(TInt k=0;k<3;++k)
                 {
-                if (Abs(ox)!=Abs(oy) && ox!=0 && oy!=0) continue;
-                TInt x=sx+ox, y=sy+oy;
-                if (x>=0 && x<width && y>=0 && y<height)
-                    pixels[y*stride+x]=color;
+                input[k]=camera[indices[k]];
+                input[k].u=uv[k][0]/256.0;
+                input[k].v=uv[k][1]/256.0;
                 }
-        // White center pin identifies the exact projected entity origin.
-        for (TInt oy=-1;oy<=1;++oy)
-            for (TInt ox=-1;ox<=1;++ox)
+            TInt outCount=0;
+            const TReal nearDepth=0.28;
+            for(TInt k=0;k<3;++k)
                 {
-                TInt x=sx+ox, y=sy+oy;
-                if (x>=0 && x<width && y>=0 && y<height)
-                    pixels[y*stride+x]=0xFFFF;
+                const TPropClipVertex& a=input[k];
+                const TPropClipVertex& b=input[(k+1)%3];
+                TBool aInside=(a.depth>=nearDepth), bInside=(b.depth>=nearDepth);
+                if(aInside && bInside) output[outCount++]=b;
+                else if(aInside && !bInside)
+                    {
+                    TReal t=(nearDepth-a.depth)/(b.depth-a.depth);
+                    output[outCount++]=InterpolatePropVertex(a,b,t);
+                    }
+                else if(!aInside && bInside)
+                    {
+                    TReal t=(nearDepth-a.depth)/(b.depth-a.depth);
+                    output[outCount++]=InterpolatePropVertex(a,b,t);
+                    output[outCount++]=b;
+                    }
                 }
+            if(outCount<3) continue;
+            TPropVertex2D projected[4];
+            for(TInt k=0;k<outCount;++k) projected[k]=ProjectPropVertex(output[k],width,height);
+            for(TInt k=1;k<outCount-1;++k)
+                DrawPropTriangle(pixels,stride,width,height,wallDepth,model,
+                    projected[0],projected[k],projected[k+1],
+                    (TInt)(output[0].u*256.0),(TInt)(output[0].v*256.0),
+                    (TInt)(output[k].u*256.0),(TInt)(output[k].v*256.0),
+                    (TInt)(output[k+1].u*256.0),(TInt)(output[k+1].v*256.0));
+            }
         }
     }
 

@@ -160,7 +160,40 @@ static void DrawPropTriangle(TUint16* pixels, TInt stride, TInt width, TInt heig
         if(texel!=0x0F0F) pixels[y*stride+x]=Convert444To565(texel);
         }
     }
-// Diagnostic Step210: draw one bright screen-space marker for every original prop placement.
+
+static void DrawTopDownDiagnostic(TUint16* pixels, TInt width, TInt height)
+    {
+    if (!pixels || width<=0 || height<=0) return;
+    TInt stride=CFbsBitmap::ScanLineLength(width,EColor64K)/2;
+    for(TInt y=0;y<height;++y)
+        for(TInt x=0;x<width;++x) pixels[y*stride+x]=0x0000;
+    // Fit the complete 128x128 collision grid on screen with a small border.
+    TInt mapSize=Min(width-12,height-12);
+    if(mapSize<1) return;
+    TInt left=(width-mapSize)/2, top=(height-mapSize)/2;
+    for(TInt sy=0;sy<mapSize;++sy)
+        for(TInt sx=0;sx<mapSize;++sx)
+            {
+            TInt mx=sx*KLevelWidth/mapSize;
+            TInt my=(mapSize-1-sy)*KLevelHeight/mapSize;
+            TBool walk=KLevelWalkable[my*KLevelWidth+mx]!=0;
+            // Bright neutral floor cells, dark warm blocked cells.
+            TUint16 color=walk?0xCE79:0x4208;
+            pixels[(top+sy)*stride+left+sx]=color;
+            }
+    // Thin border around the complete map footprint.
+    for(TInt x=left;x<left+mapSize;++x)
+        {
+        pixels[top*stride+x]=0xFFFF;
+        pixels[(top+mapSize-1)*stride+x]=0xFFFF;
+        }
+    for(TInt y=top;y<top+mapSize;++y)
+        {
+        pixels[y*stride+left]=0xFFFF;
+        pixels[y*stride+left+mapSize-1]=0xFFFF;
+        }
+    }
+\n// Diagnostic Step210: draw one bright screen-space marker for every original prop placement.
 // This deliberately restores the Step208 coordinate convention: X/Y are the map plane,
 // Z is vertical. Markers are drawn over walls; no wall-depth test is performed.
 static void DrawCrypt3Props(TUint16* pixels, TInt width, TInt height,
@@ -325,7 +358,7 @@ static TInt RunViewer()
                         frame.LockHeap(ETrue);
                         TUint16* pixels=reinterpret_cast<TUint16*>(frame.DataAddress());
                         if (!pixels) error=KErrNoMemory;
-                        else { DrawCrypt3(frame,size.iWidth,size.iHeight,posX,posY,dirX,dirY,pixels,wallDepth); DrawCrypt3Props(pixels,size.iWidth,size.iHeight,posX,posY,dirX,dirY,wallDepth); }
+                        else { DrawTopDownDiagnostic(pixels,size.iWidth,size.iHeight); }
                         frame.UnlockHeap(ETrue);
                         }
                     const TRect full(0,0,size.iWidth,size.iHeight);
@@ -384,7 +417,7 @@ static TInt RunViewer()
                                 {
                                 frame.LockHeap(ETrue);
                                 TUint16* pixels=reinterpret_cast<TUint16*>(frame.DataAddress());
-                                if (pixels) { DrawCrypt3(frame,size.iWidth,size.iHeight,posX,posY,dirX,dirY,pixels,wallDepth); DrawCrypt3Props(pixels,size.iWidth,size.iHeight,posX,posY,dirX,dirY,wallDepth); fpsFrames++; TTime fpsNow; fpsNow.HomeTime(); TInt64 fpsElapsed=(fpsNow.MicroSecondsFrom(fpsWindowStart)).Int64(); if(fpsElapsed>=1000000) { fpsValue=(TInt)((fpsFrames*1000000LL)/fpsElapsed); fpsFrames=0; fpsWindowStart=fpsNow; } DrawFpsOverlay(pixels,size.iWidth,size.iHeight,fpsValue); }
+                                if (pixels) { DrawTopDownDiagnostic(pixels,size.iWidth,size.iHeight); fpsFrames++; TTime fpsNow; fpsNow.HomeTime(); TInt64 fpsElapsed=(fpsNow.MicroSecondsFrom(fpsWindowStart)).Int64(); if(fpsElapsed>=1000000) { fpsValue=(TInt)((fpsFrames*1000000LL)/fpsElapsed); fpsFrames=0; fpsWindowStart=fpsNow; } DrawFpsOverlay(pixels,size.iWidth,size.iHeight,fpsValue); }
                                 frame.UnlockHeap(ETrue);
                                 window.Invalidate(full);
                                 session.Flush();

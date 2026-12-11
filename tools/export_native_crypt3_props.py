@@ -133,8 +133,8 @@ def main():
         if key in seen:
             continue
         seen.add(key)
-        # Step215: relocate the first barrel to the player-verified in-game position.
-        if script == "barrel" and i == 95:
+        # Step216: relocate the ale tap (entity 100) to the player-verified position.
+        if script == "aletap" and i == 100:
             x = round(53.4 * SCALE)
             y = round(113.3 * SCALE)
         placements.append({"entity": i, "script": script, "model": model_file,

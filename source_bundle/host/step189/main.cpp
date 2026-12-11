@@ -25,6 +25,9 @@ static const TReal KTurnCos = 0.990216;
 static const TReal KFarClip = 13.0;
 static const TReal KPropFarClip = 9.0;
 static const TReal KPropFocal = 125.0;
+static TUint8 KPropCollisionMask[KLevelWidth*KLevelHeight];
+static TBool PropOccupiesCell(TInt x,TInt y)
+    { return x>=0 && y>=0 && x<KLevelWidth && y<KLevelHeight && KPropCollisionMask[y*KLevelWidth+x]!=0; }
 
 static TInt Clamp(TInt v, TInt lo, TInt hi)
     { return v < lo ? lo : (v > hi ? hi : v); }
@@ -473,7 +476,7 @@ static TInt RunViewer()
                     window.Activate();
 
                     // Start at the first Crypt3 path point, facing toward point two.
-                    TReal posX=108.40, posY=69.70;
+                    BuildPropCollisionMask();\n                    TReal posX=108.40, posY=69.70;
                     TReal dirX=-0.995, dirY=0.020;
                     CFbsBitmap frame;
                     TReal* wallDepth=new TReal[size.iWidth];

@@ -23,6 +23,7 @@ Date: 2026-12-11
 ## Build and device validation
 
 - GitHub Actions workflow: `.github/workflows/step189-dungeon-scene.yml`
-- Build and SIS publication: pending.
+- Follow-up correction: Step209 also left the per-vertex camera transform using `p.y` for horizontal depth (`vy=(p.y+ry)-posY`) even though sorting and center-depth used `p.z`. This meant props were sorted at one world position but their vertices projected from another. Corrected it to `vy=(p.z+ry)-posY` in the follow-up source commit.
+- Build and SIS publication for this follow-up: pending.
 - Nokia N95 test: pending.
-- Expected diagnostic: props should now occupy positions consistent with the engine's Y-up model coordinates and X/Z ground plane. This is a coordinate-convention hypothesis supported by the mismatch in the renderer; device validation is required.
+- Expected diagnostic: props should now be projected using the same X/Z ground plane used by sorting and center-depth, with entity Y treated as vertical. Device validation is required.

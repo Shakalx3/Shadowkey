@@ -200,7 +200,7 @@ static void DrawCrypt3Props(TUint16* pixels, TInt width, TInt height,
             TReal lx=src.x/256.0, ly=src.y/256.0, lz=src.z/256.0;
             TReal rx=lx*cs-lz*sn;
             TReal ry=lx*sn+lz*cs;
-            TReal vx=(p.x+rx)-posX, vy=(p.y+ry)-posY;
+            TReal vx=(p.x+rx)-posX, vy=(p.z+ry)-posY;
             camera[v].depth=vx*dirX+vy*dirY;
             camera[v].lateral=vx*rightX+vy*rightY;
             camera[v].vertical=ly+p.y-1.35;

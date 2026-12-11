@@ -21,6 +21,7 @@ SCRIPT_MODEL = {
     "urn": "urn.bin",
     "ironmaiden": "ironmaiden.bin",
     "crate": "crate.bin",
+    "darkchest": "darkchest.bin",
     "aletap": "aletap.bin",
 }
 SCALE = 256.0

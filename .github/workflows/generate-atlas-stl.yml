@@ -18,18 +18,19 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install mesh tools
         run: python3 -m pip install --disable-pip-version-check trimesh numpy matplotlib
-      - name: Generate STL
+      - name: Generate STL and preview
         run: |
           set -euo pipefail
           mkdir -p dist
           python3 tools/generate_atlas_stl.py
-          test -s dist/atlas_as7d_v4.stl\n          test -s dist/atlas_as7d_v4_views.png
+          test -s dist/atlas_as7d_v4.stl
+          test -s dist/atlas_as7d_v4_views.png
           file dist/atlas_as7d_v4.stl
           sha256sum dist/atlas_as7d_v4.stl
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: atlas-battletech-inspired-stl
+          name: atlas-as7d-v4
           path: dist/atlas_as7d_v4.*
           if-no-files-found: error
           retention-days: 90
@@ -39,7 +40,7 @@ jobs:
         run: |
           set -euo pipefail
           tag="atlas-stl-${GITHUB_RUN_ID}"
-          gh release create "$tag" dist/atlas_battletech_inspired.stl \
+          gh release create "$tag" dist/atlas_as7d_v4.stl dist/atlas_as7d_v4_views.png \
             --repo "$GITHUB_REPOSITORY" \
             --title "Atlas AS7-D V4 — proportion study" \
             --notes "Atlas AS7-D reconstruction study based on front, side and three-quarter visual references. Includes STL and orthographic inspection renders. Geometry is an original interpretation, not an official model."

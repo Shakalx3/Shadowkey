@@ -1,0 +1,45 @@
+name: Atlas AS7-D V5 silhouette preview
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tools/generate_atlas_v5_preview.py"
+      - ".github/workflows/atlas-v5-preview.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install preview dependencies
+        run: python3 -m pip install --disable-pip-version-check trimesh numpy matplotlib
+      - name: Generate preview only
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          python3 tools/generate_atlas_v5_preview.py
+          test -s dist/atlas_as7d_v5_preview.png
+          file dist/atlas_as7d_v5_preview.png
+          sha256sum dist/atlas_as7d_v5_preview.png
+      - name: Upload preview artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: atlas-as7d-v5-preview
+          path: dist/atlas_as7d_v5_preview.png
+          if-no-files-found: error
+          retention-days: 90
+      - name: Publish preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="atlas-v5-preview-${GITHUB_RUN_ID}"
+          gh release create "$tag" dist/atlas_as7d_v5_preview.png \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Atlas AS7-D V5 — silhouette preview" \
+            --notes "Preview-only silhouette study based on MechWarrior Online Atlas references. No STL is published at this stage; geometry awaits visual approval."

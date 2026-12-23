@@ -1,179 +1,206 @@
 #!/usr/bin/env python3
-"""Atlas AS7-D V3: silhouette-first, sculpted polygonal hard-surface model."""
+"""Atlas AS7-D V4: proportion-led reconstruction from front/side reference art.
+Creates STL plus front/side/three-quarter inspection renders.
+"""
 from pathlib import Path
 import math
-import trimesh
 import numpy as np
+import trimesh
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 
-OUT = Path("dist/atlas_battletech_inspired.stl")
-parts = []
+OUT=Path("dist/atlas_as7d_v4.stl")
+PREVIEW=Path("dist/atlas_as7d_v4_views.png")
+parts=[]
 
-def mesh_add(name, m):
-    m.metadata["name"] = name
+def add(name,m):
+    m.metadata["name"]=name
     parts.append(m)
 
-def transform(m, center, rot=None):
+def ell(name,c,sc,exp=.72,sub=3,rot=None):
+    m=trimesh.creation.icosphere(subdivisions=sub,radius=1)
+    v=np.sign(m.vertices)*np.power(np.abs(m.vertices),exp)
+    m.vertices=v*np.asarray(sc)
     if rot is not None:
-        m.apply_transform(trimesh.transformations.euler_matrix(*rot, axes="sxyz"))
-    m.apply_translation(center)
-    return m
+        m.apply_transform(trimesh.transformations.euler_matrix(*rot,axes="sxyz"))
+    m.apply_translation(c)
+    add(name,m)
 
-def superellipsoid(name, center, scale, exponent=0.72, subdivisions=3, rot=None):
-    # Rounded but deliberately angular armor volumes, not primitive boxes.
-    m = trimesh.creation.icosphere(subdivisions=subdivisions, radius=1)
-    v = m.vertices.copy()
-    # Map sphere to a superellipsoid with squarer cross-sections.
-    v = np.sign(v) * np.power(np.abs(v), exponent)
-    v *= np.asarray(scale)
-    m.vertices = v
-    transform(m, center, rot)
-    mesh_add(name, m)
-
-def poly_prism(name, outline_xz, y_front, y_back, bevel=0.0):
-    # Extruded polygonal armor plate, front-facing along -Y.
-    n = len(outline_xz)
-    verts = [[x, y_front, z] for x,z in outline_xz] + [[x, y_back, z] for x,z in outline_xz]
-    faces = []
+def prism(name,outline,yf,yb):
+    n=len(outline)
+    v=[[x,yf,z] for x,z in outline]+[[x,yb,z] for x,z in outline]
+    f=[]
     for i in range(1,n-1):
-        faces.append([0,i+1,i])
-        faces.append([n,n+i,n+i+1])
+        f.extend([[0,i+1,i],[n,n+i,n+i+1]])
     for i in range(n):
         j=(i+1)%n
-        faces.extend([[i,j,n+j],[i,n+j,n+i]])
-    m=trimesh.Trimesh(vertices=verts,faces=faces,process=True)
-    mesh_add(name,m)
+        f.extend([[i,j,n+j],[i,n+j,n+i]])
+    add(name,trimesh.Trimesh(vertices=v,faces=f,process=True))
 
-def cylinder(name, center, radius, length, axis=(0,1,0), sections=20):
-    m=trimesh.creation.cylinder(radius=radius,height=length,sections=sections)
+def plate(name,x,z,w,h,y,depth=.12,ch=.12,tilt=0):
+    p=[(-w/2+ch,-h/2),(w/2-ch,-h/2),(w/2,-h/2+ch),(w/2,h/2-ch),
+       (w/2-ch,h/2),(-w/2+ch,h/2),(-w/2,h/2-ch),(-w/2,-h/2+ch)]
+    ca,sa=math.cos(tilt),math.sin(tilt)
+    p=[(x+a*ca-b*sa,z+a*sa+b*ca) for a,b in p]
+    prism(name,p,y-depth/2,y+depth/2)
+
+def cyl(name,c,r,l,axis=(0,1,0),n=20):
+    m=trimesh.creation.cylinder(radius=r,height=l,sections=n)
     m.apply_transform(trimesh.geometry.align_vectors([0,0,1],axis))
-    m.apply_translation(center)
-    mesh_add(name,m)
+    m.apply_translation(c); add(name,m)
 
-def plate(name, center, width, height, y, thickness=0.10, chamfer=0.16, angle=0):
-    x,z=center
-    pts=[(-width/2+chamfer,-height/2),(width/2-chamfer,-height/2),
-         (width/2,-height/2+chamfer),(width/2,height/2-chamfer),
-         (width/2-chamfer,height/2),(-width/2+chamfer,height/2),
-         (-width/2,height/2-chamfer),(-width/2,-height/2+chamfer)]
-    ca,sa=math.cos(angle),math.sin(angle)
-    pts=[(x+u*ca-v*sa,z+u*sa+v*ca) for u,v in pts]
-    poly_prism(name,pts,y-thickness/2,y+thickness/2)
-
-# Overall height ~8.4 units. Atlas silhouette: huge shoulders, narrow skull,
-# broad deep torso, short waist, heavy thighs/shins, oversized feet.
-# Feet are splayed, broad at the toe and stepped at the heel.
+# Reference proportions: broad, nearly square upper body; relatively short,
+# heavy legs; shoulders span almost the full height of the torso.
+# Feet / legs (ground z=0; total height about 9.0)
 for s in (-1,1):
-    x=s*0.88
-    superellipsoid("toe_mass",(x,-0.46,0.34),(0.76,0.94,0.34),0.58,2, (0,s*0.04,0))
-    superellipsoid("instep",(x,0.16,0.55),(0.59,0.55,0.34),0.66,2)
-    plate("toe_front_plate",(x,0.34),1.08,0.32,-1.13,0.12,0.18)
-    # Shin tapers inward at ankle, broadens toward knee.
-    superellipsoid("ankle_housing",(x,0.02,0.88),(0.39,0.48,0.42),0.62,2)
-    superellipsoid("shin_shell",(x,0.04,1.66),(0.57,0.65,0.92),0.62,3)
-    superellipsoid("shin_front_carapace",(x,-0.48,1.70),(0.48,0.24,0.72),0.58,2)
-    plate("shin_center_panel",(x,1.72),0.56,0.78,-0.70,0.10,0.14)
-    cylinder("ankle_pivot",(x,-0.05,1.02),0.22,0.82,(0,1,0),16)
-    superellipsoid("knee_boss",(x,-0.04,2.52),(0.48,0.48,0.42),0.72,2)
-    cylinder("knee_hub",(x,-0.48,2.52),0.22,0.12,(0,1,0),20)
-    # Large thigh armor with sloped outside edge.
-    superellipsoid("thigh_core",(x,0.10,3.20),(0.68,0.64,0.80),0.60,3)
-    superellipsoid("thigh_front_plate",(x,-0.43,3.22),(0.58,0.26,0.62),0.58,2)
-    plate("thigh_x_panel",(x,3.25),0.70,0.68,-0.70,0.08,0.12)
-    # Outer hip flares create the unmistakable wide pelvis line.
-    superellipsoid("hip_guard",(s*1.04,-0.02,4.05),(0.62,0.70,0.43),0.62,2)
+    x=s*1.12
+    ell("wide_boot",(x,-.30,.38),(.77,.94,.38),.62,2)
+    ell("boot_ankle",(x,.12,.68),(.52,.56,.34),.66,2)
+    plate("toe_cap",x,.40,1.08,.40,-1.02,.16,.18)
+    ell("ankle_joint",(x,.03,1.05),(.39,.46,.40),.7,2)
+    # Thick rectangular shins with wide front armor and visible side pistons.
+    ell("lower_leg",(x,.04,1.92),(.66,.68,.94),.62,3)
+    plate("shin_main",x,1.96,1.06,1.26,-.62,.20,.16)
+    plate("shin_upper_lip",x,2.52,.98,.25,-.72,.12,.10)
+    ell("shin_side_guard",(x+s*.49,-.02,1.95),(.22,.58,.72),.62,2)
+    cyl("ankle_hinge",(x,-.60,1.10),.27,.14,(0,1,0),20)
+    # Circular knee discs are a key visible feature.
+    ell("knee_block",(x,-.02,3.02),(.69,.66,.54),.62,2)
+    cyl("knee_disc",(x,-.72,3.03),.36,.16,(0,1,0),24)
+    cyl("knee_inner",(x,-.82,3.03),.17,.08,(0,1,0),20)
+    ell("thigh",(x,.08,3.78),(.70,.68,.72),.65,3)
+    plate("thigh_front",x,3.78,1.02,.96,-.57,.16,.16)
+    # Raised X-shaped armor detail on upper thigh.
+    plate("thigh_crossbar_a",x,3.78,.76,.10,-.69,.06,.03,math.pi/4)
+    plate("thigh_crossbar_b",x,3.78,.76,.10,-.70,.06,.03,-math.pi/4)
 
-# Pelvis and waist: compact gap between broad torso and thighs.
-superellipsoid("pelvis",(0,0.08,4.02),(0.98,0.62,0.48),0.60,3)
-plate("pelvis_front",(0,4.03),1.72,0.50,-0.58,0.14,0.20)
-superellipsoid("waist_gimbal",(0,0.08,4.48),(0.60,0.50,0.42),0.70,2)
+# Central pelvis and narrow waist.
+ell("pelvis_core",(0,.08,4.22),(1.05,.68,.58),.62,3)
+plate("pelvis_front",0,4.22,1.90,.78,-.60,.18,.18)
+ell("waist_joint",(0,.08,4.78),(.64,.55,.42),.68,2)
 for s in (-1,1):
-    cylinder("waist_piston",(s*0.48,-0.40,4.43),0.09,0.52,(0,0,1),12)
+    ell("hip_flare",(s*.94,-.02,4.28),(.48,.62,.48),.62,2)
+    cyl("hip_hydraulic",(s*.56,-.52,4.48),.11,.48,(0,0,1),12)
 
-# Main hull is broad and deep, with a forward-sloped breastplate.
-superellipsoid("torso_main",(0,0.03,5.55),(1.43,0.77,1.12),0.62,3)
-superellipsoid("upper_chest",(0,-0.34,6.00),(1.35,0.55,0.66),0.60,3)
-# Distinct broad chest slabs and central sternum.
-plate("chest_left",( -0.69,5.94),0.88,0.88,-0.79,0.16,0.18,-0.08)
-plate("chest_right",( 0.69,5.94),0.88,0.88,-0.79,0.16,0.18,0.08)
-plate("sternum",(0,5.75),0.42,0.92,-0.89,0.12,0.10)
-# Lower ribbed abdomen.
-superellipsoid("abdomen",(0,0.02,4.88),(0.78,0.52,0.52),0.62,2)
+# Main chest hull: broad rectangular shield with clipped lower corners and
+# sloping upper shoulders, instead of a narrow stacked torso.
+torso_outline=[(-1.72,4.96),(-1.92,5.25),(-1.92,6.70),(-1.60,7.18),
+               (-.62,7.38),(.62,7.38),(1.60,7.18),(1.92,6.70),
+               (1.92,5.25),(1.72,4.96)]
+prism("torso_armored_hull",torso_outline,-.66,.72)
+ell("rear_engine_housing",(0,.72,6.22),(1.30,.48,1.12),.68,3)
+# Front chest armor panels, deliberately broad and planar.
+plate("left_pectoral",-.94,6.63,1.62,1.05,-.78,.20,.16,-.04)
+plate("right_pectoral",.94,6.63,1.62,1.05,-.78,.20,.16,.04)
+plate("center_chest",0,6.15,.88,1.15,-.88,.18,.12)
+# lower chest grille and four rib vents
 for s in (-1,1):
-    for k in range(3):
-        plate("abdominal_rib",(s*(0.39+0.12*k),4.90),0.13,0.42,-0.53,0.07,0.04)
-
-# Shoulder girdle: massive rounded shoulder bells sit higher and wider than head.
-for s in (-1,1):
-    superellipsoid("shoulder_bell",(s*1.73,-0.02,6.56),(0.91,0.78,0.78),0.58,3)
-    superellipsoid("shoulder_front_shell",(s*1.76,-0.48,6.54),(0.78,0.39,0.63),0.58,2)
-    plate("pauldron_outer_plate",(s*1.78,6.58),1.25,0.82,-0.78,0.12,0.24,s*0.06)
-    cylinder("shoulder_emblem_disc",(s*1.79,-0.91,6.53),0.23,0.12,(0,1,0),24)
-    # Hanging arm silhouette: upper arm leans outward, forearm angles inward.
-    superellipsoid("upper_arm_joint",(s*1.90,0.00,5.62),(0.45,0.48,0.48),0.70,2)
-    superellipsoid("upper_arm",(s*2.02,-0.02,5.05),(0.52,0.58,0.78),0.60,3,(0,0,s*0.10))
-    superellipsoid("elbow",(s*2.08,-0.04,4.48),(0.48,0.50,0.42),0.66,2)
-    cylinder("elbow_axle",(s*2.08,-0.48,4.48),0.22,0.13,(0,1,0),20)
-    superellipsoid("forearm_gauntlet",(s*2.04,-0.14,3.91),(0.60,0.66,0.72),0.56,3,(0,0,-s*0.06))
-    plate("forearm_front_guard",(s*2.04,3.93),0.82,0.88,-0.73,0.12,0.18)
-    # Hand/fist with separate knuckle plates, not simple cuboid.
-    superellipsoid("battlefist_palm",(s*2.02,-0.20,3.22),(0.48,0.48,0.40),0.62,2)
+    plate("lower_rib_panel",s*.86,5.48,.72,.48,-.80,.14,.08)
     for k in range(4):
-        xx=s*2.02+(k-1.5)*0.20
-        superellipsoid("fist_knuckle",(xx,-0.59,3.27),(0.105,0.16,0.15),0.58,1)
+        plate("rib_vent",s*(.64+k*.14),5.48,.055,.32,-.90,.05,.02)
+# Main chest panel seams and bolts.
+for x in (-1.35,-.92,-.46,.46,.92,1.35):
+    cyl("chest_bolt",(x,-.91,6.72),.055,.07,(0,1,0),12)
 
-# Iconic Death's Head: tall skull-like cowl with tapered jaw, inset eyes and nose.
-# It is deliberately a shaped polygon rather than an ellipsoid.
-head_outline=[(-0.49,6.70),(-0.44,7.20),(-0.28,7.43),(0.28,7.43),(0.44,7.20),
-              (0.49,6.70),(0.34,6.36),(0.18,6.22),(-0.18,6.22),(-0.34,6.36)]
-poly_prism("death_head_shell",head_outline,-0.88,-0.24)
-plate("skull_forehead",(0,7.13),0.60,0.28,-0.95,0.12,0.10)
+# Shoulders: big domed shoulder bells, nearly level with skull crown.
 for s in (-1,1):
-    # Deep triangular eye sockets, slanted inward.
-    eye=[(s*0.07,6.98),(s*0.37,7.02),(s*0.29,6.77),(s*0.10,6.73)]
-    poly_prism("eye_socket",eye,-1.02,-0.98)
-    superellipsoid("red_sensor",(s*0.22,-1.055,6.86),(0.075,0.035,0.065),0.55,2)
-# Nose bridge and cheek/jaw silhouette.
-poly_prism("nasal_ridge",[(-0.07,6.94),(0.07,6.94),(0.13,6.60),(0,6.49),(-0.13,6.60)],-1.04,-0.96)
-poly_prism("jaw_bone",[(-0.30,6.48),(0.30,6.48),(0.20,6.28),(-0.20,6.28)],-1.00,-0.88)
-plate("mouth_grille",(0,6.39),0.30,0.08,-1.03,0.05,0.02)
-# Head side sensor and aerials.
-for s in (-1,1):
-    cylinder("temple_sensor",(s*0.48,-0.30,7.16),0.14,0.20,(1,0,0),16)
-cylinder("top_antenna",(0,0.02,7.60),0.035,0.42,(0,0,1),10)
+    ell("shoulder_ball",(s*2.18,.00,7.05),(.91,.82,.83),.62,3)
+    ell("shoulder_front_cap",(s*2.20,-.42,7.03),(.82,.52,.70),.62,3)
+    plate("shoulder_top_armor",s*2.20,7.37,1.48,.52,-.65,.16,.20,s*.05)
+    # Outer shoulder band and circular side pivot.
+    plate("shoulder_outer_band",s*2.66,6.98,.25,.90,-.54,.18,.07)
+    cyl("shoulder_side_hub",(s*2.87,.02,6.98),.30,.20,(1,0,0),24)
 
-# Signature paired shoulder missile arrays (LRM-20 presentation), each with 10 ports.
+# Arms hang beside the torso, with huge forearms and blocky fists.
 for s in (-1,1):
-    superellipsoid("missile_pod_body",(s*1.24,-0.65,6.27),(0.43,0.25,0.65),0.60,2)
-    for row in range(5):
-        for col in range(2):
-            x=s*1.24+(col-0.5)*0.23
-            z=6.68-row*0.20
-            cylinder("missile_port",(x,-0.93,z),0.073,0.10,(0,1,0),16)
-            cylinder("missile_bore",(x,-0.99,z),0.042,0.025,(0,1,0),12)
+    ell("upper_arm_socket",(s*2.12,.02,6.16),(.54,.56,.58),.68,2)
+    ell("upper_arm",(s*2.27,.04,5.55),(.57,.60,.83),.62,3,(0,0,-s*.08))
+    plate("upper_arm_front",s*2.28,5.60,.94,1.10,-.54,.16,.16)
+    ell("elbow_joint",(s*2.28,-.02,4.88),(.53,.54,.48),.68,2)
+    cyl("elbow_cap",(s*2.28,-.58,4.88),.25,.13,(0,1,0),20)
+    ell("forearm_gauntlet",(s*2.25,-.08,4.28),(.68,.72,.75),.58,3,(0,0,s*.06))
+    plate("forearm_face",s*2.25,4.28,1.12,1.18,-.69,.18,.17)
+    # Weapon housings / circular ports on outer forearms.
+    for k in range(3):
+        cyl("forearm_weapon_port",(s*(2.25+(k-1)*.25),-.83,4.28),.095,.10,(0,1,0),16)
+    ell("fist",(s*2.23,-.12,3.48),(.60,.60,.48),.60,2)
+    plate("fist_knuckle_plate",s*2.23,3.55,.92,.46,-.62,.14,.10)
+    for k in range(4):
+        ell("knuckle",(s*2.23+(k-1.5)*.22,-.72,3.52),(.105,.13,.16),.6,1)
 
-# Offset right-torso autocannon (viewer-left/right depends on view); prominent barrel.
-superellipsoid("ac20_mount",(0.93,-0.58,5.28),(0.43,0.40,0.42),0.62,2)
-cylinder("ac20_receiver",(0.93,-0.89,5.27),0.30,0.42,(0,1,0),20)
-cylinder("ac20_barrel",(0.93,-1.28,5.27),0.19,0.72,(0,1,0),20)
-cylinder("ac20_muzzle",(0.93,-1.66,5.27),0.26,0.18,(0,1,0),20)
-# Visible arm laser barrels and wrist fittings.
+# Head is a compact skull-shaped armored cockpit, seated in upper chest.
+ell("neck",(0,.02,7.32),(.46,.48,.42),.7,2)
+head=[(-.57,7.34),(-.54,7.90),(-.36,8.20),(-.18,8.28),(.18,8.28),
+      (.36,8.20),(.54,7.90),(.57,7.34),(.39,7.10),(.18,7.02),
+      (-.18,7.02),(-.39,7.10)]
+prism("skull_cockpit",head,-.98,-.28)
+plate("skull_forehead",0,8.04,.78,.28,-1.04,.12,.10)
+# Deep eye sockets and narrow glowing sensors.
 for s in (-1,1):
-    cylinder("arm_laser",(s*2.04,-0.82,3.90),0.10,0.34,(0,1,0),16)
-# Chest-mounted small laser apertures.
+    prism("eye_socket",[(s*.10,7.88),(s*.40,7.91),(s*.31,7.66),(s*.12,7.65)],-1.075,-1.02)
+    ell("eye_lens",(s*.24,-1.10,7.77),(.09,.04,.075),.55,2)
+# nose bridge, cheek bones and grille teeth
+prism("nose_bridge",[(-.10,7.82),(.10,7.82),(.16,7.49),(0,7.39),(-.16,7.49)],-1.10,-1.00)
+plate("jaw_plate",0,7.25,.66,.25,-1.04,.10,.08)
+for k in range(5):
+    plate("mouth_tooth",(k-2)*.105,7.24,.055,.16,-1.12,.04,.015)
 for s in (-1,1):
-    cylinder("medium_laser",(s*0.42,-0.94,5.62),0.10,0.10,(0,1,0),16)
+    cyl("temple_sensor",(s*.54,-.48,8.02),.12,.18,(1,0,0),16)
+cyl("head_antenna",(0,.00,8.45),.035,.42,(0,0,1),10)
 
-# Back-mounted engine/heat-sink housings give the torso real depth.
-superellipsoid("rear_power_hump",(0,0.63,5.66),(0.90,0.40,0.80),0.66,2)
+# AS7-D weapon placement: left torso LRM-20 pod; right torso AC/20; lasers.
+# Missile pod is a rectangular, tilted shoulder-side bank with 5x4 ports.
+ell("lrm_pod_housing",(-1.35,-.78,6.32),(.48,.30,.68),.62,2)
+for row in range(5):
+    for col in range(4):
+        x=-1.62+col*.18
+        z=6.72-row*.20
+        cyl("lrm_tube",(x,-1.04,z),.066,.12,(0,1,0),16)
+        cyl("lrm_bore",(x,-1.115,z),.038,.025,(0,1,0),12)
+# AC/20 large protruding barrel on right torso.
+ell("ac20_mount",(.98,-.80,5.92),(.44,.34,.40),.62,2)
+cyl("ac20_receiver",(.98,-1.02,5.92),.30,.36,(0,1,0),24)
+cyl("ac20_barrel",(.98,-1.36,5.92),.20,.72,(0,1,0),24)
+cyl("ac20_muzzle",(.98,-1.76,5.92),.27,.18,(0,1,0),24)
+# Two rear-facing center-torso lasers, plus arm-mounted medium lasers.
 for s in (-1,1):
-    superellipsoid("rear_heat_sink",(s*0.73,0.86,5.66),(0.32,0.20,0.56),0.60,2)
+    cyl("arm_medium_laser",(s*2.25,-.88,4.28),.12,.12,(0,1,0),18)
+for s in (-1,1):
+    cyl("rear_laser",(s*.28,.91,5.62),.10,.10,(0,1,0),16)
 
-# Combine as STL. Keep intersecting shells; this is a visual prototype, not yet
-# a boolean-unified watertight print mesh.
+# Side/rear mechanical detailing: heat sink blocks, panel ribs, pistons.
+for s in (-1,1):
+    for z in (5.62,5.90,6.18):
+        ell("side_armor_bolt",(s*1.91,.02,z),(.07,.08,.07),.6,1)
+    for k in range(4):
+        plate("rear_vent",s*.82,6.15+k*.12,.34,.055,.99,.06,.02)
+    cyl("rear_shoulder_pivot",(s*2.20,.80,7.02),.24,.18,(1,0,0),20)
+
 combined=trimesh.util.concatenate(parts)
 combined.remove_unreferenced_vertices()
 OUT.parent.mkdir(parents=True,exist_ok=True)
 combined.export(OUT)
-print(f"Atlas V3: {len(combined.vertices)} vertices, {len(combined.faces)} triangles, {len(parts)} parts")
-print(f"Bounds: {combined.bounds.tolist()}")
-print(f"Watertight: {combined.is_watertight}")
+print(f"Atlas AS7-D V4: {len(combined.vertices)} vertices, {len(combined.faces)} triangles, {len(parts)} components")
+print(f"Bounds: {combined.bounds.tolist()} | watertight={combined.is_watertight}")
+
+# Render orthographic front, side and three-quarter views from the actual mesh.
+fig=plt.figure(figsize=(14,5),dpi=170)
+views=[(0,-1,0,"FRONT"),(1,0,0,"SIDE"),(1,-1,.35,"3/4")]
+for i,(azvec,title) in enumerate([]):
+    pass
+for i,(elev,azim,title) in enumerate([(0,0,"FRONT"),(0,90,"SIDE"),(16,-58,"THREE-QUARTER")],1):
+    ax=fig.add_subplot(1,3,i,projection="3d")
+    for m in parts:
+        faces=m.vertices[m.faces]
+        coll=Poly3DCollection(faces,linewidths=.035,edgecolors=(.18,.18,.18,.38))
+        coll.set_facecolor((.66,.68,.70,1))
+        ax.add_collection3d(coll)
+    ax.set_xlim(-3.35,3.35); ax.set_ylim(-2.2,1.6); ax.set_zlim(0,8.8)
+    ax.view_init(elev=elev,azim=azim)
+    ax.set_box_aspect((6.7,3.8,8.8))
+    ax.set_axis_off(); ax.set_title(title,fontsize=11,pad=2)
+fig.subplots_adjust(left=0,right=1,bottom=0,top=.93,wspace=.02)
+fig.savefig(PREVIEW,bbox_inches="tight",pad_inches=.05)
+print(f"Preview: {PREVIEW}")

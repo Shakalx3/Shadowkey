@@ -1,0 +1,45 @@
+name: Atlas AS7-D V6 geometry preview
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tools/generate_atlas_v6_preview.py"
+      - ".github/workflows/atlas-v6-preview.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install preview dependencies
+        run: python3 -m pip install --disable-pip-version-check trimesh numpy matplotlib
+      - name: Generate preview only
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          python3 tools/generate_atlas_v6_preview.py
+          test -s dist/atlas_as7d_v6_preview.png
+          file dist/atlas_as7d_v6_preview.png
+          sha256sum dist/atlas_as7d_v6_preview.png
+      - name: Upload preview artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: atlas-as7d-v6-preview
+          path: dist/atlas_as7d_v6_preview.png
+          if-no-files-found: error
+          retention-days: 90
+      - name: Publish preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="atlas-v6-preview-${GITHUB_RUN_ID}"
+          gh release create "$tag" dist/atlas_as7d_v6_preview.png \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Atlas AS7-D V6 — geometry preview" \
+            --notes "Preview only. Rebuilt 3D massing and proportions; no STL until the silhouette is approved."

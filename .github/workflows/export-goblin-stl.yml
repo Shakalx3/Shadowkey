@@ -1,0 +1,49 @@
+name: Export Shadowkey Goblin STL
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tools/export_goblin_stl.py"
+      - "tools/export_native_gles_goblin.py"
+      - "source_bundle/shadowkey_step35_work/game_assets/The_Elder_Scrolls_Travels_Shadowkey/system/apps/6R51/models.huge"
+      - "source_bundle/shadowkey_step35_work/game_assets/The_Elder_Scrolls_Travels_Shadowkey/system/apps/6R51/models.idx"
+      - ".github/workflows/export-goblin-stl.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Export Goblin mesh to STL
+        shell: bash
+        run: |
+          set -euo pipefail
+          ZONE=source_bundle/shadowkey_step35_work/game_assets/The_Elder_Scrolls_Travels_Shadowkey/system/apps/6R51
+          python3 tools/export_goblin_stl.py "$ZONE"
+          test -s dist/goblin_shadowkey.stl
+          file dist/goblin_shadowkey.stl
+          sha256sum dist/goblin_shadowkey.stl
+      - name: Upload STL artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: shadowkey-goblin-stl
+          path: dist/goblin_shadowkey.stl
+          if-no-files-found: error
+          retention-days: 90
+      - name: Publish STL release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="shadowkey-goblin-stl-${GITHUB_RUN_ID}"
+          gh release create "$tag" dist/goblin_shadowkey.stl \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Shadowkey Goblin STL" \
+            --notes "STL export of the verified Goblin NPC mesh from models.huge, using its first geometry pose. The STL contains geometry only; texture and animation frames are not represented by STL."
+          echo "Published release: $tag"

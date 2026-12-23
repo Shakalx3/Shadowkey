@@ -25,8 +25,10 @@ def loft(name, sections, bevel=.18):
         for j in range(n):
             a=k*n+j; b=k*n+(j+1)%n; c=(k+1)*n+(j+1)%n; d=(k+1)*n+j
             faces.append([a,b,c]); faces.append([a,c,d])
-    faces.append(list(range(n-1,-1,-1)))
-    faces.append(list(range((len(sections)-1)*n,len(sections)*n)))
+    for j in range(1,n-1):
+        faces.append([0,j+1,j])
+        top=(len(sections)-1)*n
+        faces.append([top,top+j,top+j+1])
     mesh=trimesh.Trimesh(vertices=verts,faces=faces,process=True)
     mesh.metadata["name"]=name
     parts.append(mesh)

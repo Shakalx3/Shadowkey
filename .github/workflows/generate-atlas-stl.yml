@@ -1,0 +1,45 @@
+name: Generate Atlas Inspired STL
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tools/generate_atlas_stl.py"
+      - ".github/workflows/generate-atlas-stl.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install mesh tools
+        run: python3 -m pip install --disable-pip-version-check trimesh numpy
+      - name: Generate STL
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          python3 tools/generate_atlas_stl.py
+          test -s dist/atlas_battletech_inspired.stl
+          file dist/atlas_battletech_inspired.stl
+          sha256sum dist/atlas_battletech_inspired.stl
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: atlas-battletech-inspired-stl
+          path: dist/atlas_battletech_inspired.stl
+          if-no-files-found: error
+          retention-days: 90
+      - name: Publish release
+        env:
+          GH_TOKEN: \${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="atlas-stl-\${GITHUB_RUN_ID}"
+          gh release create "$tag" dist/atlas_battletech_inspired.stl \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Atlas-inspired BattleMech STL" \
+            --notes "Original procedural low-poly Atlas-inspired blockout mesh, generated from broad visual design cues. Not a direct conversion of the reference artwork."
